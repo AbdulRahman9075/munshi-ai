@@ -1,0 +1,48 @@
+package com.munshi_ai.data.repository
+
+import android.content.Context
+import com.munshi_ai.data.db.MunshiDatabase
+
+/**
+ * Single entry point to the repository layer.
+ *
+ *   val repo = MunshiRepository.getInstance(context)
+ *   val result = repo.sales.recordSale(SaleRequest(items = listOf(SaleItemInput("doodh", 2.0))))
+ *
+ * The 7 AI intents:
+ *
+ *   SALE           repo.sales.recordSale(SaleRequest)
+ *   CREDIT_SALE    repo.sales.recordCreditSale(SaleRequest)
+ *   STOCK_ADD      repo.inventory.addStock(StockAddRequest)
+ *   STOCK_CHECK    repo.inventory.checkStock(ProductRef)
+ *   PAYMENT        repo.ledger.recordPayment(PaymentRequest)
+ *   BALANCE_CHECK  repo.ledger.checkBalance(CustomerRef)
+ *   REPORT         repo.reports.getReport(ReportRequest)
+ *
+ * Products and customers are referenced by id (manual UI) or by name (AI); names are matched against
+ * the product/customer name, Urdu name and aliases.
+ *
+ * All functions are blocking: call them off the main thread (e.g. withContext(Dispatchers.IO)).
+ * Business failures come back as RepoResult.Failure, not exceptions.
+ */
+class MunshiRepository(db: MunshiDatabase) {
+
+    private val resolver = EntityResolver(db)
+
+    val settings = SettingsRepository(db)
+    val products = ProductRepository(db)
+    val customers = CustomerRepository(db)
+    val inventory = InventoryRepository(db, resolver)
+    val ledger = LedgerRepository(db, resolver)
+    val sales = SalesRepository(db, resolver)
+    val reports = ReportRepository(db, ledger)
+
+    companion object {
+        @Volatile private var instance: MunshiRepository? = null
+
+        fun getInstance(context: Context): MunshiRepository =
+            instance ?: synchronized(this) {
+                instance ?: MunshiRepository(MunshiDatabase.getInstance(context)).also { instance = it }
+            }
+    }
+}
