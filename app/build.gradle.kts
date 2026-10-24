@@ -4,19 +4,29 @@ plugins {
 }
 
 android {
-    namespace = "com.example.munshi_ai"
+    namespace = "com.munshi_ai"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.munshi_ai"
+        applicationId = "com.munshi_ai"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")          // real phones. Add "x86_64" to also run on an emulator (much slower)
+        }
+        externalNativeBuild {
+            cmake {
+                // Debug builds would otherwise compile llama.cpp without optimisation: 10-50x slower.
+                arguments += listOf("-DCMAKE_BUILD_TYPE=Release")
+            }
+        }
     }
 
     buildTypes {
@@ -33,6 +43,13 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 }
 

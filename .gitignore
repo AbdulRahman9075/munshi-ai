@@ -19,6 +19,11 @@ local.properties
 build/
 **/build/
 
+#Docs
+./Docs
+Docs/
+
+
 # Android Studio / IntelliJ
 .idea/
 out/
@@ -62,3 +67,6 @@ google-services.json
 
 # Firebase / cloud credentials (if applicable)
 service-account*.json
+#MODELS
+
+*.gguf

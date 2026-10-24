@@ -1,0 +1,39 @@
+cmake_minimum_required(VERSION 3.22.1)
+project("munshi_llama" LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Always optimise: an unoptimised llama.cpp is 10-50x slower than a Release build.
+if (NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif ()
+
+# llama.cpp source: clone or add as a git submodule at app/src/main/cpp/llama.cpp
+set(LLAMA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp)
+if (NOT EXISTS ${LLAMA_DIR}/CMakeLists.txt)
+    message(FATAL_ERROR "llama.cpp source not found at ${LLAMA_DIR}. See SLM_SETUP.md, step 2.")
+endif ()
+
+# Only the core library is needed (no tools, no tests, no curl).
+set(BUILD_SHARED_LIBS      OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON     OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS      OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES   OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER     OFF CACHE BOOL "" FORCE)
+set(LLAMA_CURL             OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP            OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE         OFF CACHE BOOL "" FORCE)
+
+# Faster on phones with dot-product support (most 2019+ chips). Older phones will crash with SIGILL,
+# so it is left off by default. To try it: set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod" CACHE STRING "" FORCE)
+
+add_subdirectory(${LLAMA_DIR} build-llama)
+
+add_library(munshi_llama SHARED llama_bridge.cpp)
+
+target_include_directories(munshi_llama PRIVATE
+        ${LLAMA_DIR}/include
+        ${LLAMA_DIR}/ggml/include)
+
+target_link_libraries(munshi_llama PRIVATE llama android log)
