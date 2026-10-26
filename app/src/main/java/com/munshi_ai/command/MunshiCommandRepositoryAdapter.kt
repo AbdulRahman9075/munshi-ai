@@ -124,9 +124,17 @@ class MunshiCommandRepositoryAdapter(
  *   this_month -> the 1st of this month up to today
  */
 internal object ReportPeriods {
-    val SUPPORTED: String = REPORT_PERIODS.joinToString()
+    val SUPPORTED: String = listOf("today", "yesterday", "this_week", "last_week", "this_month").joinToString()
 
-    fun requestFor(period: String): ReportRequest? = when (period.trim().lowercase()) {
+    private val PERIOD_MAP: Map<String, String> = mapOf(
+        "today" to "today", "aaj" to "today",
+        "yesterday" to "yesterday", "kal" to "yesterday", "guzishta kal" to "yesterday",
+        "this_week" to "this_week", "is hafte" to "this_week", "haftay" to "this_week", "is hafta" to "this_week",
+        "last_week" to "last_week", "pichle hafte" to "last_week", "pichla hafte" to "last_week",
+        "this_month" to "this_month", "is mahine" to "this_month", "is mahina" to "this_month",
+    )
+
+    fun requestFor(period: String): ReportRequest? = when (PERIOD_MAP[period.trim().lowercase()]) {
         "today" -> ReportRequest(ReportType.DAILY_SALES)
         "yesterday" -> ReportRequest(ReportType.DAILY_SALES, date = daysAgo(1))
         "this_week" -> ReportRequest(ReportType.WEEKLY_SALES)

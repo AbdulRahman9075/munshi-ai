@@ -4,6 +4,9 @@ package com.munshi_ai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -16,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.munshi_ai.data.repository.MunshiRepository
+import com.munshi_ai.data.seed.DataSeeder
 import com.munshi_ai.ui.screens.AiPromptScreen
 import com.munshi_ai.ui.screens.HomeScreen
 import com.munshi_ai.ui.screens.InventoryScreen
@@ -26,6 +30,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val db = MunshiRepository.getInstance(this)
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            DataSeeder.seedAll(db)
+        }
 
         setContent {
             var current by remember { mutableStateOf("Home") }

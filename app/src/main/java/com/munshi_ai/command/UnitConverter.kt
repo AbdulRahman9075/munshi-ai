@@ -12,15 +12,25 @@ import com.munshi_ai.command.UnitConverter.WORDS
 internal object UnitConverter {
 
     private val WORDS: Map<String, List<String>> = mapOf(
-        "kg" to listOf("kg", "kgs", "kilo", "kilos", "kilogram", "kilograms", "کلو"),
-        "g" to listOf("g", "gm", "gms", "gram", "grams", "گرام"),
-        "pao" to listOf("pao", "paav", "پاؤ"),
-        "litre" to listOf("l", "lt", "ltr", "litre", "litres", "liter", "liters", "لیٹر"),
-        "ml" to listOf("ml", "millilitre", "millilitres", "milliliter", "milliliters"),
-        "dozen" to listOf("dozen", "dozens", "darjan", "درجن"),
-        "pcs" to listOf("pcs", "pc", "piece", "pieces", "dana", "dane", "عدد"),
-        "packet" to listOf("packet", "packets", "pkt", "pkts", "paket", "پیکٹ"),
-        "bottle" to listOf("bottle", "bottles", "botal"),
+        "kg" to listOf("kg", "kgs", "kilo", "kilos", "kilogram", "kilograms", "kilog", "کلو", "کلوگرام"),
+        "g" to listOf("g", "gm", "gms", "gram", "grams", "gramme", "grammes", "گرام"),
+        "pao" to listOf("pao", "paav", "pav", "پاؤ"),
+        "litre" to listOf("l", "lt", "ltr", "litre", "litres", "liter", "liters", "لیٹر", "ltrs"),
+        "ml" to listOf("ml", "millilitre", "millilitres", "milliliter", "milliliters", "mils"),
+        "dozen" to listOf("dozen", "dozens", "darjan", "درجن", "dz", "doz"),
+        "pcs" to listOf("pcs", "pc", "piece", "pieces", "dana", "dane", "عدد", "nos", "no", "num", "number"),
+        "packet" to listOf("packet", "packets", "pkt", "pkts", "paket", "پیکٹ", "pack", "packs"),
+        "bottle" to listOf("bottle", "bottles", "botal", "botl", "botls"),
+        "carton" to listOf("carton", "cartons", "ctn", "کارٹن"),
+        "bori" to listOf("bori", "boris", "boriya", "بوری"),
+        "sachet" to listOf("sachet", "sachets", "sacht", "ساشے"),
+        "dabba" to listOf("dabba", "dabbay", "ڈبہ"),
+        "thaili" to listOf("thaili", "thailiya", "تھیلی"),
+        "jar" to listOf("jar", "jars", "جار"),
+        "gaz" to listOf("gaz", "guz", "گز"),
+        "peti" to listOf("peti", "petiya", "پیٹی"),
+        "tin" to listOf("tin", "tins", "ٹن"),
+        "tray" to listOf("tray", "trays", "ٹرے"),
     )
 
     // how many base units (grams, millilitres, pieces) one of each unit is

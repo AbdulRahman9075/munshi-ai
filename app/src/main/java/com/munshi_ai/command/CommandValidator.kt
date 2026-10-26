@@ -122,11 +122,7 @@ internal object CommandValidator {
             }
             INTENT_SALES_REPORT -> {
                 checkKeys(args, name, required = setOf("period"))
-                val period = text(args, name, "period")
-                if (period !in REPORT_PERIODS) {
-                    throw FormatError("$name: 'period' must be one of ${REPORT_PERIODS.joinToString()}.")
-                }
-                Command.SalesReport(period)
+                Command.SalesReport(text(args, name, "period"))
             }
             else -> throw FormatError("Unknown intent name '$name'.")
         }
