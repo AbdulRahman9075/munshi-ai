@@ -111,6 +111,10 @@ class ReportRepository internal constructor(
                 val end = resolveDate(req.date) ?: return badDate(req.date)
                 ok(salesReport(weekStart(end), end, limit))
             }
+            ReportType.MONTHLY_SALES -> {
+                val end = resolveDate(req.date) ?: return badDate(req.date)
+                ok(salesReport(monthStart(end), end, limit))
+            }
             ReportType.TOP_PRODUCTS -> {
                 val end = resolveDate(req.date) ?: return badDate(req.date)
                 val start = weekStart(end)
@@ -139,6 +143,9 @@ class ReportRepository internal constructor(
 
     private fun weekStart(end: String): String =
         db.rawQueryOne("SELECT date(?, '-6 days') AS d", listOf(end))!!.string("d")
+
+    private fun monthStart(end: String): String =
+        db.rawQueryOne("SELECT date(?, 'start of month') AS d", listOf(end))!!.string("d")
 
     private fun badDate(date: String?): RepoResult.Failure =
         fail(RepoError.INVALID_INPUT, "Invalid date '$date', expected yyyy-MM-dd")

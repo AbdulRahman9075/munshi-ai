@@ -9,15 +9,15 @@ import com.munshi_ai.data.db.MunshiDatabase
  *   val repo = MunshiRepository.getInstance(context)
  *   val result = repo.sales.recordSale(SaleRequest(items = listOf(SaleItemInput("doodh", 2.0))))
  *
- * The 7 AI intents:
+ * The model's intents, called by the command controller through MunshiCommandRepositoryAdapter:
  *
- *   SALE           repo.sales.recordSale(SaleRequest)
- *   CREDIT_SALE    repo.sales.recordCreditSale(SaleRequest)
- *   STOCK_ADD      repo.inventory.addStock(StockAddRequest)
- *   STOCK_CHECK    repo.inventory.checkStock(ProductRef)
- *   PAYMENT        repo.ledger.recordPayment(PaymentRequest)
- *   BALANCE_CHECK  repo.ledger.checkBalance(CustomerRef)
- *   REPORT         repo.reports.getReport(ReportRequest)
+ *   make_sale       repo.sales.recordSale / recordCreditSale
+ *   add_product     repo.products.createProduct
+ *   check_stock     repo.inventory.checkStock
+ *   check_balance   repo.ledger.checkBalance
+ *   record_payment  repo.ledger.recordPayment
+ *   add_stock       repo.inventory.addStock
+ *   sales_report    repo.reports.getReport
  *
  * Products and customers are referenced by id (manual UI) or by name (AI); names are matched against
  * the product/customer name, Urdu name and aliases.
@@ -36,6 +36,7 @@ class MunshiRepository(db: MunshiDatabase) {
     val ledger = LedgerRepository(db, resolver)
     val sales = SalesRepository(db, resolver)
     val reports = ReportRepository(db, ledger)
+    val aiLog = AiLogRepository(db)
 
     companion object {
         @Volatile private var instance: MunshiRepository? = null

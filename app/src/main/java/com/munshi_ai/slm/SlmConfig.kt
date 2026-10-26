@@ -19,6 +19,7 @@ data class SlmConfig(
     val gpuLayers: Int = 0,
     val useMmap: Boolean = true,
 
+    val systemPrompt: String? = null,
     // ---- how the command is handed to the model. Must match how the model was trained.
     /**
      * Manual prompt layout with a {command} placeholder, e.g. "<|user|>\n{command}<|end|>\n<|assistant|>\n".

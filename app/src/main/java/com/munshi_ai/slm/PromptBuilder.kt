@@ -11,20 +11,26 @@ package com.munshi_ai.slm
 
 internal class PromptBuilder(
     private val config: SlmConfig,
-    private val applyChatTemplate: (user: String) -> String?
+    private val applyChatTemplate: (system: String?, user: String) -> String?
 ) {
     fun build(command: String): String {
         val template = config.promptTemplate
 
         if (template != null) {
-            return template.replace("{command}", command)
+            return template
+                .replace("{system}", config.systemPrompt.orEmpty())
+                .replace("{command}", command)
         }
 
         if (config.useChatTemplate) {
-            return applyChatTemplate(command) ?: command
+            return applyChatTemplate(config.systemPrompt, command)
+                ?: command
         }
 
-        return command
+        return if (config.systemPrompt.isNullOrBlank()) {
+            command
+        } else {
+            "${config.systemPrompt}\n\n$command"
+        }
     }
 }
-

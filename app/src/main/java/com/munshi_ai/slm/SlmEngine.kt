@@ -202,13 +202,16 @@ class SlmEngine(
         return SlmOutcome.Success(info)
     }
 
-    private fun applyModelChatTemplate(user: String): String? {
+    private fun applyModelChatTemplate(
+        system: String?,
+        user: String
+    ): String? {
         val h = handle
         if (h == 0L) return null
 
         val bytes = native.nativeApplyChatTemplate(
             h,
-            null,
+            system?.toByteArray(Charsets.UTF_8),
             user.toByteArray(Charsets.UTF_8)
         )
 

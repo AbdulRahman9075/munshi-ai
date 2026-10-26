@@ -3,6 +3,7 @@ package com.munshi_ai.data.repository
 enum class ReportType {
     DAILY_SALES,        // one day: summary + top products
     WEEKLY_SALES,       // 7 days ending on the date: summary + per-day rows + top products
+    MONTHLY_SALES,      // first day of the date's month up to the date: summary + per-day rows + top products
     TOP_PRODUCTS,       // top sellers over the 7 days ending on the date
     CUSTOMER_BALANCES,  // who owes what
     LOW_STOCK,          // products at or below their threshold
