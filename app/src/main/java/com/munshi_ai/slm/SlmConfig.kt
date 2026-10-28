@@ -18,6 +18,15 @@ data class SlmConfig(
     /** 0 = CPU only. */
     val gpuLayers: Int = 0,
     val useMmap: Boolean = true,
+    /** Allow backend-specific weight repacking. Disabling it can reduce memory. */
+    val useExtraBufferTypes: Boolean = true,
+
+    /** File-backed prefix state, including recurrent layers. Enable after desktop parity/latency checks. */
+    val cacheSystemPrompt: Boolean = false,
+    /** Optional bundled grammar asset under assets/slm/. */
+    val grammarAssetName: String? = null,
+    /** Reject instead of repairing a model answer that leaves the grammar. */
+    val guardInvalidGrammar: Boolean = false,
 
     val systemPrompt: String? = null,
     // ---- how the command is handed to the model. Must match how the model was trained.

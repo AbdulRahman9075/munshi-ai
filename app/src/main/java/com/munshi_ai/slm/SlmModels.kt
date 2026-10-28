@@ -11,6 +11,7 @@ enum class SlmError {
     NOT_LOADED,
     MODEL_NOT_FOUND,
     MODEL_LOAD_FAILED,
+    GRAMMAR_NOT_FOUND,
     NATIVE_LIBRARY_MISSING,
     INFERENCE_FAILED
 }
@@ -19,7 +20,8 @@ enum class FinishReason {
     END_OF_TEXT,
     MAX_TOKENS,
     CANCELLED,
-    STOPPED_BY_LISTENER
+    STOPPED_BY_LISTENER,
+    GRAMMAR_REJECTED
 }
 
 sealed class SlmOutcome<out T> {
@@ -33,7 +35,8 @@ data class SlmResult(
     val generatedTokens: Int,
     val promptEvalMs: Long,
     val generationMs: Long,
-    val finishReason: FinishReason
+    val finishReason: FinishReason,
+    val cachedPromptTokens: Int = 0
 ) {
     val inferenceMs: Long
         get() = promptEvalMs + generationMs

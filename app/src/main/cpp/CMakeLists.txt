@@ -12,7 +12,7 @@ endif ()
 # llama.cpp source: clone or add as a git submodule at app/src/main/cpp/llama.cpp
 set(LLAMA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp)
 if (NOT EXISTS ${LLAMA_DIR}/CMakeLists.txt)
-    message(FATAL_ERROR "llama.cpp source not found at ${LLAMA_DIR}. See SLM_SETUP.md, step 2.")
+    message(FATAL_ERROR "llama.cpp source not found at ${LLAMA_DIR}. Run git submodule update --init --recursive. See SETUP.md.")
 endif ()
 
 # Only the core library is needed (no tools, no tests, no curl).

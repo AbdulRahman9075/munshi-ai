@@ -43,6 +43,13 @@ class ModelStore(context: Context) {
         }
     }
 
+    /** Read a bundled asset without allowing an app-storage file to override it. */
+    fun readAssetText(name: String): String? = try {
+        appContext.assets.open("$DIR/$name").bufferedReader(Charsets.UTF_8).use { it.readText() }
+    } catch (e: IOException) {
+        null
+    }
+
     /**
      * Returns the model as a real file. If it is only bundled in assets it is copied to internal storage first
      * (llama.cpp needs a file path). [onProgress] receives the bytes copied so far.

@@ -1,0 +1,26 @@
+{"id":"sale_en","query":"Sell 2 kg sugar to Ali","answers":[{"name":"make_sale","arguments":{"product":"sugar","quantity":2,"unit":"kg","customer":"Ali"}}]}
+{"id":"sale_roman","query":"Ahmed ko teen kilo chawal do","answers":[{"name":"make_sale","arguments":{"product":"chawal","quantity":3,"unit":"kilo","customer":"Ahmed"}}]}
+{"id":"sale_fraction","query":"adha kilo cheeni do","answers":[{"name":"make_sale","arguments":{"product":"cheeni","quantity":0.5,"unit":"kilo"}}]}
+{"id":"sale_dozen","query":"2 darjan anday becho","answers":[{"name":"make_sale","arguments":{"product":"anday","quantity":2,"unit":"darjan"}}]}
+{"id":"stock_en","query":"Check stock of Pepsi 500ml","answers":[{"name":"check_stock","arguments":{"product":"Pepsi 500ml"}}]}
+{"id":"stock_roman","query":"cheeni ka kitna stock baaki hai","answers":[{"name":"check_stock","arguments":{"product":"cheeni"}}]}
+{"id":"balance_en","query":"What is Ali's outstanding balance?","answers":[{"name":"check_balance","arguments":{"customer":"Ali"}}]}
+{"id":"balance_roman","query":"Ahmed ka khata batao","answers":[{"name":"check_balance","arguments":{"customer":"Ahmed"}}]}
+{"id":"payment_en","query":"Record payment of Rs 1,500 from Sara","answers":[{"name":"record_payment","arguments":{"customer":"Sara","amount":1500}}]}
+{"id":"payment_roman","query":"Ali ne chaar sau rupay jama karwaye","answers":[{"name":"record_payment","arguments":{"customer":"Ali","amount":400}}]}
+{"id":"payment_k","query":"Sara paid 2k rupees","answers":[{"name":"record_payment","arguments":{"customer":"Sara","amount":2000}}]}
+{"id":"restock_en","query":"Restock 10 kg sugar","answers":[{"name":"add_stock","arguments":{"product":"sugar","quantity":10,"unit":"kg"}}]}
+{"id":"restock_roman","query":"chawal ki delivery aayi hai 20 kilo stock mein add karo","answers":[{"name":"add_stock","arguments":{"product":"chawal","quantity":20,"unit":"kilo"}}]}
+{"id":"add_product_en","query":"Register new product sugar, unit kg, sell price 160, cost price 140, quantity 50","answers":[{"name":"add_product","arguments":{"product":"sugar","unit":"kg","sellPrice":160,"costPrice":140,"quantity":50}}]}
+{"id":"add_product_decimal","query":"Add new product soap, unit piece, sell price 45.5, cost price 30.25, quantity 12","answers":[{"name":"add_product","arguments":{"product":"soap","unit":"piece","sellPrice":45.5,"costPrice":30.25,"quantity":12}}]}
+{"id":"report_en","query":"Show sales report for today","answers":[{"name":"sales_report","arguments":{"period":"today"}}]}
+{"id":"report_roman","query":"pichle hafte ki bikri batao","answers":[{"name":"sales_report","arguments":{"period":"pichle hafte"}}]}
+{"id":"multi_reference","query":"Ali bhai ko 5 kilo cheeni do aur uska balance batao","answers":[{"name":"make_sale","arguments":{"product":"cheeni","customer":"Ali bhai","quantity":5,"unit":"kilo"}},{"name":"check_balance","arguments":{"customer":"Ali bhai"}}]}
+{"id":"multi_product","query":"2 kilo chawal becho aur iska stock batao","answers":[{"name":"make_sale","arguments":{"product":"chawal","quantity":2,"unit":"kilo"}},{"name":"check_stock","arguments":{"product":"chawal"}}]}
+{"id":"three_calls","query":"Check stock of sugar, check Ali's balance, and show sales report for today","answers":[{"name":"check_stock","arguments":{"product":"sugar"}},{"name":"check_balance","arguments":{"customer":"Ali"}},{"name":"sales_report","arguments":{"period":"today"}}]}
+{"id":"missing_unit","query":"Sell 2 sugar to Ali","answers":[]}
+{"id":"missing_amount","query":"Record a payment from Ali","answers":[]}
+{"id":"missing_price","query":"Add new product sugar, unit kg, quantity 10","answers":[]}
+{"id":"unsupported","query":"What is the weather in Lahore?","answers":[]}
+{"id":"greeting","query":"Assalam o alaikum","answers":[]}
+{"id":"decimal_quantity","query":"Sell 2.5 kg basmati rice","answers":[{"name":"make_sale","arguments":{"product":"basmati rice","quantity":2.5,"unit":"kg"}}]}
