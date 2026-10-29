@@ -11,6 +11,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,11 @@ fun AiPromptScreen(repository: MunshiRepository) {
         SlmEngine.getInstance(
             context,
             SlmConfig(
-                systemPrompt = MunshiSystemPrompt.SYSTEM_PROMPT
+                systemPrompt = MunshiSystemPrompt.SYSTEM_PROMPT,
+                useExtraBufferTypes = false,
+                cacheSystemPrompt = true,
+                grammarAssetName = "intent.gbnf",
+                guardInvalidGrammar = true,
             )
         )
     }
@@ -65,6 +70,26 @@ fun AiPromptScreen(repository: MunshiRepository) {
     var commandResult by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
+    var isPreparingModel by remember { mutableStateOf(true) }
+    var isModelReady by remember { mutableStateOf(false) }
+    var modelLoadFailed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(slmEngine) {
+        status = "Preparing model..."
+        val loaded = withContext(Dispatchers.IO) { slmEngine.loadModel() }
+        when (loaded) {
+            is SlmOutcome.Success -> {
+                isModelReady = true
+                modelLoadFailed = false
+                status = "Ready"
+            }
+            is SlmOutcome.Failure -> {
+                modelLoadFailed = true
+                status = loaded.message
+            }
+        }
+        isPreparingModel = false
+    }
 
     Column(
         modifier = Modifier
@@ -102,6 +127,8 @@ fun AiPromptScreen(repository: MunshiRepository) {
 
                     try {
                         val loaded = withContext(Dispatchers.IO) { slmEngine.loadModel() }
+                        isModelReady = loaded is SlmOutcome.Success
+                        modelLoadFailed = loaded is SlmOutcome.Failure
 
                         val outcome: SlmOutcome<SlmResult> = if (loaded is SlmOutcome.Failure) {
                             loaded
@@ -127,13 +154,18 @@ fun AiPromptScreen(repository: MunshiRepository) {
                     }
                 }
             },
-            enabled = !isLoading,
+            enabled = !isLoading && !isPreparingModel && (isModelReady || modelLoadFailed),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (isLoading) "Running..." else "Run Model")
+            Text(when {
+                isLoading -> "Running..."
+                isPreparingModel -> "Preparing model..."
+                modelLoadFailed -> "Retry Model Load"
+                else -> "Run Model"
+            })
         }
 
-        if (isLoading) {
+        if (isLoading || isPreparingModel) {
             CircularProgressIndicator()
         }
 

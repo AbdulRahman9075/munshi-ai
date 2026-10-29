@@ -7,7 +7,10 @@
 // llama_get_memory/llama_memory_clear, llama_vocab_*). Use a llama.cpp checkout from 2025 or later.
 
 #include <jni.h>
+#include <cstdio>
+#ifdef __ANDROID__
 #include <android/log.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -18,13 +21,29 @@
 #include <vector>
 
 #include "llama.h"
+#include "inference_helpers.h"
+
+#ifdef MUNSHI_DESKTOP_BENCH
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#else
+#include <sys/resource.h>
+#endif
+#endif
 
 static const char * kNativeClass = "com/munshi_ai/slm/LlamaNative";
 static const char * kCallbackSig = "Lcom/munshi_ai/slm/NativeTokenCallback;";
 
 #define TAG "MunshiSLM"
+#ifdef __ANDROID__
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+#else
+#define LOGI(...) ((void) 0)
+#define LOGE(...) std::fprintf(stderr, __VA_ARGS__)
+#endif
 
 namespace {
 
@@ -35,11 +54,19 @@ struct Engine {
     int                  n_ctx   = 0;
     int                  n_batch = 0;
     std::atomic<bool>    cancel{false};
+    // File-backed state is required for recurrent/hybrid models: truncating a KV
+    // sequence alone cannot restore their recurrent state. No second context or
+    // in-memory state snapshot is retained.
+    std::vector<llama_token> prefix_tokens;
+    std::string prefix_path;
+    bool prefix_ready = false;
+    bool grammar_guard = false;
 };
 
 std::string g_last_error;
 
 void log_to_android(enum ggml_log_level level, const char * text, void *) {
+#ifdef __ANDROID__
     int prio = ANDROID_LOG_INFO;
     switch (level) {
         case GGML_LOG_LEVEL_ERROR: prio = ANDROID_LOG_ERROR; break;
@@ -48,6 +75,20 @@ void log_to_android(enum ggml_log_level level, const char * text, void *) {
         default: break;
     }
     __android_log_write(prio, TAG, text);
+#else
+    if (level == GGML_LOG_LEVEL_WARN || level == GGML_LOG_LEVEL_ERROR) std::fputs(text, stderr);
+#endif
+}
+
+// Support the pinned llama.cpp API as well as older checkouts which used a bool.
+template <typename Params>
+auto set_mmap(Params & params, bool enabled, int) -> decltype(params.use_mmap = enabled, void()) {
+    params.use_mmap = enabled;
+}
+template <typename Params>
+auto set_mmap(Params & params, bool enabled, long) -> decltype(params.load_mode, void()) {
+    // llama_load_mode: NONE=0, MMAP=1.
+    params.load_mode = static_cast<decltype(params.load_mode)>(enabled ? 1 : 0);
 }
 
 void ensure_backend() {
@@ -131,7 +172,7 @@ struct SamplerHolder {
 // ===================================================================== natives
 
 jlong native_load(JNIEnv * env, jobject, jbyteArray jpath, jint n_ctx, jint n_batch,
-                  jint n_threads, jint n_gpu_layers, jboolean use_mmap) {
+                  jint n_threads, jint n_gpu_layers, jboolean use_mmap, jboolean use_extra_bufts) {
     ensure_backend();
     g_last_error.clear();
     const std::string path = bytes_to_string(env, jpath);
@@ -140,6 +181,11 @@ jlong native_load(JNIEnv * env, jobject, jbyteArray jpath, jint n_ctx, jint n_ba
     llama_model_params mp = llama_model_default_params();
     //GPU line
     mp.n_gpu_layers = n_gpu_layers;
+    set_mmap(mp, use_mmap == JNI_TRUE, 0);
+    mp.use_extra_bufts = use_extra_bufts == JNI_TRUE;
+#ifdef MUNSHI_NO_EXTRA_BUFTS
+    mp.use_extra_bufts = false;
+#endif
     //CPU line
     //mp.n_gpu_layers = 0;
 
@@ -154,6 +200,12 @@ jlong native_load(JNIEnv * env, jobject, jbyteArray jpath, jint n_ctx, jint n_ba
     cp.n_batch         = (uint32_t) n_batch;
     cp.n_threads       = n_threads;
     cp.n_threads_batch = n_threads;
+#ifndef MUNSHI_BASELINE_SAMPLER
+    // Every decode below requests logits for only the final token. Reserving
+    // n_batch output rows wastes memory with this model's 248k-token vocabulary.
+    cp.n_outputs_max = 1;
+    cp.n_outputs_max_per_seq = 1;
+#endif
 
     llama_context * ctx = llama_init_from_model(model, cp);
     if (ctx == nullptr) {
@@ -175,14 +227,61 @@ jlong native_load(JNIEnv * env, jobject, jbyteArray jpath, jint n_ctx, jint n_ba
 void native_unload(JNIEnv *, jobject, jlong handle) {
     Engine * e = reinterpret_cast<Engine *>(handle);
     if (e == nullptr) return;
+    if (!e->prefix_path.empty()) std::remove(e->prefix_path.c_str());
     if (e->ctx)   llama_free(e->ctx);
     if (e->model) llama_model_free(e->model);
     delete e;
 }
 
+void native_configure_prefix(JNIEnv * env, jobject, jlong handle, jbyteArray jprefix,
+                             jbyteArray jpath, jboolean add_special) {
+    Engine * e = reinterpret_cast<Engine *>(handle);
+    if (e == nullptr) return;
+    if (!e->prefix_path.empty()) std::remove(e->prefix_path.c_str());
+    e->prefix_tokens.clear();
+    e->prefix_ready = false;
+    e->prefix_path = bytes_to_string(env, jpath);
+    const std::string prefix = bytes_to_string(env, jprefix);
+    if (prefix.empty() || e->prefix_path.empty()) return;
+    if (!tokenize(e->vocab, prefix, add_special == JNI_TRUE, e->prefix_tokens)) return;
+    // The last token can merge with the first user token under BPE. Matching the
+    // remaining token IDs below is mandatory even with this conservative boundary.
+    if (!e->prefix_tokens.empty()) e->prefix_tokens.pop_back();
+    // A cache boundary in the middle of a decode batch changes floating-point
+    // evaluation order on recurrent models. Save only whole baseline batches.
+    e->prefix_tokens.resize(munshi::complete_batch_prefix(e->prefix_tokens.size(), (size_t) e->n_batch));
+    if (e->prefix_tokens.empty()) return;
+
+    // Prepare and persist the invariant prompt while the model is loading so
+    // the user's first command pays only for its command-specific suffix.
+    llama_memory_clear(llama_get_memory(e->ctx), true);
+    bool decoded = true;
+    for (size_t i = 0; i < e->prefix_tokens.size();) {
+        const size_t n = std::min((size_t) e->n_batch, e->prefix_tokens.size() - i);
+        if (llama_decode(e->ctx, llama_batch_get_one(e->prefix_tokens.data() + i, (int) n)) != 0) {
+            decoded = false;
+            break;
+        }
+        i += n;
+    }
+    if (decoded) {
+        e->prefix_ready = llama_state_seq_save_file(e->ctx, e->prefix_path.c_str(), 0,
+                                                   e->prefix_tokens.data(), e->prefix_tokens.size()) > 0;
+    }
+    if (!e->prefix_ready) {
+        llama_memory_clear(llama_get_memory(e->ctx), true);
+        std::remove(e->prefix_path.c_str());
+    }
+}
+
 void native_cancel(JNIEnv *, jobject, jlong handle) {
     Engine * e = reinterpret_cast<Engine *>(handle);
     if (e != nullptr) e->cancel.store(true);
+}
+
+void native_set_grammar_guard(JNIEnv *, jobject, jlong handle, jboolean enabled) {
+    Engine * e = reinterpret_cast<Engine *>(handle);
+    if (e != nullptr) e->grammar_guard = enabled == JNI_TRUE;
 }
 
 jbyteArray native_last_error(JNIEnv * env, jobject) {
@@ -226,17 +325,18 @@ jbyteArray native_apply_chat_template(JNIEnv * env, jobject, jlong handle, jbyte
     return string_to_bytes(env, out);
 }
 
-// stats[0]=prompt tokens, [1]=generated tokens, [2]=prompt eval ms, [3]=generation ms, [4]=status
-// status: 0 end of text, 1 max tokens reached, 2 cancelled, 3 stopped by listener,
-//         -1 tokenize failed, -2 prompt too long, -3 prompt decode failed, -4 generation failed, -5 not loaded
+// stats[0..4] as before; [5]=cached prompt tokens. Prompt time includes state I/O.
+// status: 0 end of text, 1 max tokens reached, 2 cancelled, 3 stopped by listener, 4 grammar rejected output,
+//         -1 tokenize failed, -2 prompt too long, -3 prompt decode failed, -4 generation failed,
+//         -5 not loaded, -6 grammar invalid
 jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprompt, jint max_tokens,
                            jfloat temperature, jint top_k, jfloat top_p, jint seed, jbyteArray jgrammar,
                            jboolean add_special, jobject callback, jlongArray jstats) {
     Engine * e = reinterpret_cast<Engine *>(handle);
-    jlong stats[5] = {0, 0, 0, 0, 0};
+    jlong stats[6] = {0, 0, 0, 0, 0, 0};
     auto finish = [&](int status) {
         stats[4] = status;
-        if (jstats != nullptr) env->SetLongArrayRegion(jstats, 0, 5, stats);
+        if (jstats != nullptr) env->SetLongArrayRegion(jstats, 0, std::min<jsize>(6, env->GetArrayLength(jstats)), stats);
     };
 
     if (e == nullptr) { finish(-5); return nullptr; }
@@ -251,9 +351,6 @@ jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprom
     stats[0] = n_prompt;
     if (n_prompt >= e->n_ctx - 1) { finish(-2); return nullptr; }
     const int max_new = std::min((int) max_tokens, e->n_ctx - n_prompt);
-
-    // Fresh start for every command: forget the previous prompt.
-    llama_memory_clear(llama_get_memory(e->ctx), true);
 
     // ---- optional streaming callback
     jmethodID on_token = nullptr;
@@ -273,9 +370,35 @@ jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprom
 
     // ---- read the prompt
     const auto t0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < n_prompt; i += e->n_batch) {
-        const int n = std::min(e->n_batch, n_prompt - i);
+    llama_memory_clear(llama_get_memory(e->ctx), true);
+    const bool cacheable = munshi::has_prefix(tokens, e->prefix_tokens) && !e->prefix_path.empty();
+    int start = 0;
+    if (cacheable && e->prefix_ready) {
+        std::vector<llama_token> restored(e->prefix_tokens.size());
+        size_t count = 0;
+        const size_t loaded = llama_state_seq_load_file(e->ctx, e->prefix_path.c_str(), 0,
+                                                       restored.data(), restored.size(), &count);
+        if (loaded > 0 && count == restored.size() && restored == e->prefix_tokens) {
+            start = (int) restored.size();
+            stats[5] = start;
+        } else {
+            // A missing/corrupt/incompatible file must never affect a command.
+            e->prefix_ready = false;
+            llama_memory_clear(llama_get_memory(e->ctx), true);
+        }
+    }
+    for (int i = start; i < n_prompt;) {
+        if (e->cancel.load()) { finish(2); return string_to_bytes(env, ""); }
+        int n = std::min(e->n_batch, n_prompt - i);
+        const int boundary = cacheable ? (int) e->prefix_tokens.size() : 0;
+        if (i < boundary) n = std::min(n, boundary - i);
         if (llama_decode(e->ctx, llama_batch_get_one(tokens.data() + i, n)) != 0) { finish(-3); return nullptr; }
+        i += n;
+        if (cacheable && !e->prefix_ready && i == boundary) {
+            e->prefix_ready = llama_state_seq_save_file(e->ctx, e->prefix_path.c_str(), 0,
+                                                       e->prefix_tokens.data(), e->prefix_tokens.size()) > 0;
+            if (!e->prefix_ready) std::remove(e->prefix_path.c_str());
+        }
     }
     const auto t1 = std::chrono::steady_clock::now();
     stats[2] = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
@@ -293,11 +416,20 @@ jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprom
     }
     if (!grammar_str.empty()) {
         samplers.grammar = llama_sampler_init_grammar(e->vocab, grammar_str.c_str(), "root");
-        if (samplers.grammar == nullptr) LOGE("grammar could not be parsed; generating without it");
+        if (samplers.grammar == nullptr) {
+            LOGE("grammar could not be parsed");
+            finish(-6);
+            return nullptr;
+        }
     }
 
     const int n_vocab = llama_vocab_n_tokens(e->vocab);
-    std::vector<llama_token_data> cands((size_t) n_vocab);
+#ifdef MUNSHI_BASELINE_SAMPLER
+    const bool direct_greedy = false;
+#else
+    const bool direct_greedy = temperature <= 0.0f && (samplers.grammar == nullptr || e->grammar_guard);
+#endif
+    std::vector<llama_token_data> cands(direct_greedy ? 0 : (size_t) n_vocab);
     auto fill_candidates = [&]() -> llama_token_data_array {
         const float * logits = llama_get_logits_ith(e->ctx, -1);
         for (int i = 0; i < n_vocab; i++) cands[(size_t) i] = llama_token_data{(llama_token) i, logits[i], 0.0f};
@@ -306,16 +438,27 @@ jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprom
 
     // Pick the model's favourite token first and only consult the grammar to double-check it.
     // Applying the grammar to the whole vocabulary on every token is far too slow on a phone.
+    bool grammar_rejected = false;
     auto sample = [&]() -> llama_token {
-        llama_token_data_array arr = fill_candidates();
-        llama_sampler_apply(samplers.chain, &arr);
-        llama_token tok = arr.data[arr.selected].id;
+        llama_token_data_array arr{};
+        llama_token tok;
+        if (direct_greedy) {
+            tok = (llama_token) munshi::greedy_token(llama_get_logits_ith(e->ctx, -1), n_vocab);
+        } else {
+            arr = fill_candidates();
+            llama_sampler_apply(samplers.chain, &arr);
+            tok = arr.data[arr.selected].id;
+        }
 
         if (samplers.grammar != nullptr) {
             llama_token_data single = {tok, 1.0f, 0.0f};
             llama_token_data_array single_arr = {&single, 1, -1, false};
             llama_sampler_apply(samplers.grammar, &single_arr);
             if (single_arr.data[0].logit == -INFINITY) {          // grammar rejects it: choose again under the grammar
+                if (e->grammar_guard) {
+                    grammar_rejected = true;
+                    return LLAMA_TOKEN_NULL;
+                }
                 arr = fill_candidates();
                 llama_sampler_apply(samplers.grammar, &arr);
                 llama_sampler_apply(samplers.chain, &arr);
@@ -336,6 +479,7 @@ jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprom
         if (e->cancel.load()) { status = 2; break; }
 
         llama_token tok = sample();
+        if (grammar_rejected) { status = 4; break; }
         if (llama_vocab_is_eog(e->vocab, tok)) { status = 0; break; }
 
         const std::string piece = token_to_piece(e->vocab, tok);
@@ -362,10 +506,41 @@ jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprom
     return string_to_bytes(env, result);
 }
 
+#ifdef MUNSHI_DESKTOP_BENCH
+jlongArray native_memory_stats(JNIEnv * env, jobject) {
+    jlong values[2] = {-1, -1};
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS_EX counters{};
+    counters.cb = sizeof(counters);
+    if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&counters), sizeof(counters))) {
+        values[0] = (jlong) counters.PeakWorkingSetSize;
+        values[1] = (jlong) counters.PeakPagefileUsage;
+    }
+#else
+    struct rusage usage{};
+    if (getrusage(RUSAGE_SELF, &usage) == 0) {
+#ifdef __APPLE__
+        values[0] = usage.ru_maxrss;
+#else
+        values[0] = usage.ru_maxrss * 1024LL;
+#endif
+    }
+#endif
+    jlongArray result = env->NewLongArray(2);
+    if (result) env->SetLongArrayRegion(result, 0, 2, values);
+    return result;
+}
+#endif
+
 const JNINativeMethod kMethods[] = {
-    {"nativeLoad",              "([BIIIIZ)J",                                                (void *) native_load},
+#ifdef MUNSHI_DESKTOP_BENCH
+    {"nativeMemoryStats",       "()[J",                                                      (void *) native_memory_stats},
+#endif
+    {"nativeLoad",              "([BIIIIZZ)J",                                               (void *) native_load},
     {"nativeUnload",            "(J)V",                                                      (void *) native_unload},
+    {"nativeConfigurePrefix",   "(J[B[BZ)V",                                                 (void *) native_configure_prefix},
     {"nativeCancel",            "(J)V",                                                      (void *) native_cancel},
+    {"nativeSetGrammarGuard",   "(JZ)V",                                                     (void *) native_set_grammar_guard},
     {"nativeLastError",         "()[B",                                                      (void *) native_last_error},
     {"nativeSystemInfo",        "()[B",                                                      (void *) native_system_info},
     {"nativeModelDesc",         "(J)[B",                                                     (void *) native_model_desc},

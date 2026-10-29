@@ -61,15 +61,19 @@ class CommandController(
 
     fun process(outcome: SlmOutcome<SlmResult>): CommandControllerResult = when (outcome) {
         is SlmOutcome.Success -> {
-            val result = process(outcome.value.text)
-            if (result is CommandControllerResult.Failure.InvalidOutput &&
-                outcome.value.finishReason == FinishReason.MAX_TOKENS
-            ) {
-                CommandControllerResult.Failure.InvalidOutput(
-                    result.message + " The answer was cut off at the token limit (raise SlmConfig.maxNewTokens).",
-                )
+            if (outcome.value.finishReason == FinishReason.GRAMMAR_REJECTED) {
+                CommandControllerResult.Failure.InvalidOutput("The model started an invalid answer, so nothing was changed.")
             } else {
-                result
+                val result = process(outcome.value.text)
+                if (result is CommandControllerResult.Failure.InvalidOutput &&
+                    outcome.value.finishReason == FinishReason.MAX_TOKENS
+                ) {
+                    CommandControllerResult.Failure.InvalidOutput(
+                        result.message + " The answer was cut off at the token limit (raise SlmConfig.maxNewTokens).",
+                    )
+                } else {
+                    result
+                }
             }
         }
         is SlmOutcome.Failure -> CommandControllerResult.Failure.ModelFailed(

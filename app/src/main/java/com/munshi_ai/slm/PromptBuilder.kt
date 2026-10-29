@@ -13,6 +13,14 @@ internal class PromptBuilder(
     private val config: SlmConfig,
     private val applyChatTemplate: (system: String?, user: String) -> String?
 ) {
+    /** Derive the invariant part using the same formatter as real requests. Native
+     * code also verifies token IDs, because a text boundary need not be a BPE boundary. */
+    fun reusablePrefix(): String? {
+        val first = build("A_MUNSHI_PREFIX_PROBE")
+        val second = build("B_MUNSHI_PREFIX_PROBE")
+        return first.commonPrefixWith(second).takeIf { it.isNotBlank() }
+    }
+
     fun build(command: String): String {
         val template = config.promptTemplate
 

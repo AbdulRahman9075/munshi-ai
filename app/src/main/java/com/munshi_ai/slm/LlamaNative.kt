@@ -20,11 +20,16 @@ internal class LlamaNative {
         nThreads: Int,
         nGpuLayers: Int,
         useMmap: Boolean,
+        useExtraBufferTypes: Boolean,
     ): Long
 
     external fun nativeUnload(engine: Long)
 
+    external fun nativeConfigurePrefix(engine: Long, prefix: ByteArray?, cachePath: ByteArray?, addSpecial: Boolean)
+
     external fun nativeCancel(engine: Long)
+
+    external fun nativeSetGrammarGuard(engine: Long, enabled: Boolean)
 
     external fun nativeLastError(): ByteArray
 
@@ -34,7 +39,7 @@ internal class LlamaNative {
 
     external fun nativeApplyChatTemplate(engine: Long, system: ByteArray?, user: ByteArray): ByteArray?
 
-    /** stats: [promptTokens, generatedTokens, promptEvalMs, generationMs, status]. */
+    /** stats: [promptTokens, generatedTokens, promptEvalMs, generationMs, status, cachedPromptTokens]. */
     external fun nativeGenerate(
         engine: Long,
         prompt: ByteArray,

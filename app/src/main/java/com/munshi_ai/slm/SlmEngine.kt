@@ -9,6 +9,7 @@ class SlmEngine(
     context: Context,
     val config: SlmConfig = SlmConfig()
 ) {
+    private val cacheDir = context.applicationContext.cacheDir
     val store = ModelStore(context.applicationContext)
     private val native by lazy { LlamaNative() }
     private val lock = Any()
@@ -21,6 +22,8 @@ class SlmEngine(
 
     private var promptBuilder: PromptBuilder? = null
     private var loadInfo: SlmLoadInfo? = null
+    private var grammarBytes: ByteArray? = null
+    private var prefixCacheFile: java.io.File? = null
 
     @Volatile
     var state: SlmState = SlmState.UNLOADED
@@ -45,10 +48,13 @@ class SlmEngine(
             if (h != 0L) {
                 native.nativeUnload(h)
             }
+            PrefixCacheFiles.release(prefixCacheFile)
+            prefixCacheFile = null
 
             handle = 0L
             promptBuilder = null
             loadInfo = null
+            grammarBytes = null
             state = SlmState.UNLOADED
         }
     }
@@ -127,6 +133,26 @@ class SlmEngine(
         state = SlmState.LOADING
         val started = SystemClock.elapsedRealtime()
 
+        val grammarName = config.grammarAssetName
+        val grammar = if (grammarName != null) {
+            val text = try {
+                store.readAssetText(grammarName)
+            } catch (_: IOException) {
+                null
+            }
+            if (text.isNullOrBlank()) {
+                state = SlmState.FAILED
+                return SlmOutcome.Failure(SlmError.GRAMMAR_NOT_FOUND, "Grammar '$grammarName' is missing or empty.")
+            }
+            text.toByteArray(Charsets.UTF_8)
+        } else {
+            if (config.guardInvalidGrammar) {
+                state = SlmState.FAILED
+                return SlmOutcome.Failure(SlmError.GRAMMAR_NOT_FOUND, "Grammar guard requires a grammar file.")
+            }
+            null
+        }
+
         val modelFile = try {
             store.prepareModel(config.modelFileName)
         } catch (e: IOException) {
@@ -152,7 +178,8 @@ class SlmEngine(
                 config.batchSize,
                 config.threads,
                 config.gpuLayers,
-                config.useMmap
+                config.useMmap,
+                config.useExtraBufferTypes
             )
         } catch (e: UnsatisfiedLinkError) {
             state = SlmState.FAILED
@@ -179,11 +206,26 @@ class SlmEngine(
         }
 
         handle = newHandle
+        grammarBytes = grammar
+        native.nativeSetGrammarGuard(newHandle, config.guardInvalidGrammar)
 
         promptBuilder = PromptBuilder(
             config = config,
             applyChatTemplate = ::applyModelChatTemplate
         )
+
+        if (config.cacheSystemPrompt) {
+            val prefix = promptBuilder?.reusablePrefix()
+            // A unique path prevents another engine's state from being loaded.
+            val cacheFile = if (prefix != null) PrefixCacheFiles.acquire(cacheDir) else null
+            prefixCacheFile = cacheFile
+            native.nativeConfigurePrefix(
+                newHandle,
+                prefix?.toByteArray(Charsets.UTF_8),
+                cacheFile?.absolutePath?.toByteArray(Charsets.UTF_8),
+                config.addSpecialTokens
+            )
+        }
 
         val info = SlmLoadInfo(
             modelPath = modelFile.absolutePath,
@@ -223,7 +265,7 @@ class SlmEngine(
         listener: SlmTokenListener?,
         options: SlmGenerationOptions
     ): SlmOutcome<SlmResult> {
-        val stats = LongArray(5)
+        val stats = LongArray(6)
 
         val callback: NativeTokenCallback? = listener?.let { tokenListener ->
             NativeTokenCallback { bytes ->
@@ -239,7 +281,7 @@ class SlmEngine(
             options.topK,
             options.topP,
             options.seed,
-            null,
+            grammarBytes,
             config.addSpecialTokens,
             callback,
             stats
@@ -255,14 +297,12 @@ class SlmEngine(
         }
 
         val text = String(bytes, Charsets.UTF_8)
-        println("========== RAW MODEL OUTPUT START ==========")
-        println(text)
-        println("========== RAW MODEL OUTPUT END ==========")
 
         val finishReason = when (status) {
             0 -> FinishReason.END_OF_TEXT
             1 -> FinishReason.MAX_TOKENS
             2 -> FinishReason.CANCELLED
+            4 -> FinishReason.GRAMMAR_REJECTED
             else -> FinishReason.STOPPED_BY_LISTENER
         }
 
@@ -273,7 +313,8 @@ class SlmEngine(
                 generatedTokens = stats[1].toInt(),
                 promptEvalMs = stats[2],
                 generationMs = stats[3],
-                finishReason = finishReason
+                finishReason = finishReason,
+                cachedPromptTokens = stats[5].toInt()
             )
         )
     }

@@ -10,3 +10,9 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# JNI_OnLoad and the native streaming callback look these up by name.
+-keep class com.munshi_ai.slm.LlamaNative { *; }
+-keep interface com.munshi_ai.slm.NativeTokenCallback {
+    boolean onToken(byte[]);
+}
