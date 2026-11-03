@@ -5,11 +5,17 @@ import com.munshi_ai.data.db.Where
 import com.munshi_ai.data.db.double
 import com.munshi_ai.data.db.long
 import com.munshi_ai.data.db.string
+import com.munshi_ai.data.db.stringOrNull
 
 /**
  * Reports.
  *  - getReport -> REPORT intent
  * The other functions feed dashboards and screens directly. Dates are local 'yyyy-MM-dd'.
+ *
+ * Crash fixes vs. the previous version:
+ *  - no more `rawQueryOne(...)!!` (a null row crashed the dashboard/report screens)
+ *  - LIMIT values are coerced Ints written into the SQL instead of bound as text parameters
+ *  - weekStart()/monthStart() no longer read a NULL date as a non-null string
  */
 class ReportRepository internal constructor(
     private val db: MunshiDatabase,
@@ -27,26 +33,40 @@ class ReportRepository internal constructor(
     fun salesSummary(fromDate: String, toDate: String): SalesSummary {
         val totals = db.rawQueryOne(
             "SELECT COUNT(*) AS n, " +
-                "COALESCE(ROUND(SUM(totalAmount), 2), 0) AS totalSales, " +
-                "COALESCE(ROUND(SUM(amountPaid), 2), 0) AS cashCollected, " +
-                "COALESCE(ROUND(SUM(totalAmount - amountPaid), 2), 0) AS creditGiven, " +
-                "COALESCE(ROUND(SUM(discount), 2), 0) AS totalDiscount " +
-                "FROM StoreTransaction " +
-                "WHERE type = 'SALE' AND date(timestamp, 'localtime') BETWEEN ? AND ?",
+                    "COALESCE(ROUND(SUM(totalAmount), 2), 0) AS totalSales, " +
+                    "COALESCE(ROUND(SUM(totalAmount - amountPaid), 2), 0) AS creditGiven, " +
+                    "COALESCE(ROUND(SUM(discount), 2), 0) AS totalDiscount " +
+                    "FROM StoreTransaction " +
+                    "WHERE type = 'SALE' AND date(timestamp, 'localtime') BETWEEN ? AND ?",
             listOf(fromDate, toDate),
-        )!!
+        )
+
+        val cashCollected = db.rawQueryOne(
+            """
+            SELECT COALESCE(ROUND(SUM(cashCollected), 2), 0) AS cashCollected
+            FROM v_DailySales
+            WHERE day BETWEEN ? AND ?
+            """.trimIndent(),
+            listOf(fromDate, toDate),
+        )?.double("cashCollected") ?: 0.0
+
         val gross = db.rawQueryOne(
-            "SELECT COALESCE(ROUND(SUM(i.quantity * (i.unitPrice - i.unitCost)), 2), 0) AS gross " +
-                "FROM TransactionItem i JOIN StoreTransaction t ON t.id = i.transactionId " +
-                "WHERE t.type = 'SALE' AND date(t.timestamp, 'localtime') BETWEEN ? AND ?",
+            "SELECT COALESCE(ROUND(SUM(CASE " +
+                    "WHEN t.type = 'SALE' THEN i.quantity * (i.unitPrice - i.unitCost) " +
+                    "WHEN t.type = 'RETURN' THEN -i.quantity * (i.unitPrice - i.unitCost) " +
+                    "ELSE 0 END), 2), 0) AS gross " +
+                    "FROM TransactionItem i JOIN StoreTransaction t ON t.id = i.transactionId " +
+                    "WHERE t.type IN ('SALE', 'RETURN') AND date(t.timestamp, 'localtime') BETWEEN ? AND ?",
             listOf(fromDate, toDate),
-        )!!.double("gross")
-        val discount = totals.double("totalDiscount")
+        )?.double("gross") ?: 0.0
+
+        val discount = totals?.double("totalDiscount") ?: 0.0
+
         return SalesSummary(
-            transactionCount = totals.long("n"),
-            totalSales = totals.double("totalSales"),
-            cashCollected = totals.double("cashCollected"),
-            creditGiven = totals.double("creditGiven"),
+            transactionCount = totals?.long("n") ?: 0L,
+            totalSales = totals?.double("totalSales") ?: 0.0,
+            cashCollected = cashCollected,
+            creditGiven = totals?.double("creditGiven") ?: 0.0,
             totalDiscount = discount,
             profit = (gross - discount).round2(),
         )
@@ -68,13 +88,14 @@ class ReportRepository internal constructor(
     fun topProducts(fromDate: String, toDate: String, limit: Int = 10): List<ProductSalesRow> =
         db.rawQuery(
             "SELECT i.productId AS productId, p.name AS name, p.unit AS unit, " +
-                "SUM(i.quantity) AS unitsSold, ROUND(SUM(i.quantity * i.unitPrice), 2) AS revenue " +
-                "FROM TransactionItem i " +
-                "JOIN StoreTransaction t ON t.id = i.transactionId " +
-                "JOIN Product p ON p.id = i.productId " +
-                "WHERE t.type = 'SALE' AND date(t.timestamp, 'localtime') BETWEEN ? AND ? " +
-                "GROUP BY i.productId ORDER BY revenue DESC LIMIT ?",
-            listOf(fromDate, toDate, limit),
+                    "SUM(CASE WHEN t.type = 'SALE' THEN i.quantity WHEN t.type = 'RETURN' THEN -i.quantity ELSE 0 END) AS unitsSold, " +
+                    "ROUND(SUM(CASE WHEN t.type = 'SALE' THEN i.quantity * i.unitPrice WHEN t.type = 'RETURN' THEN -i.quantity * i.unitPrice ELSE 0 END), 2) AS revenue " +
+                    "FROM TransactionItem i " +
+                    "JOIN StoreTransaction t ON t.id = i.transactionId " +
+                    "JOIN Product p ON p.id = i.productId " +
+                    "WHERE t.type IN ('SALE', 'RETURN') AND date(t.timestamp, 'localtime') BETWEEN ? AND ? " +
+                    "GROUP BY i.productId ORDER BY revenue DESC LIMIT ${limit.coerceIn(1, 1000)}",
+            listOf(fromDate, toDate),
         ).map {
             ProductSalesRow(
                 productId = it.long("productId"),
@@ -93,7 +114,7 @@ class ReportRepository internal constructor(
             lowStockCount = db.count("Product", Where.raw("isActive = 1 AND stockQuantity <= lowStockThreshold")),
             totalOutstanding = ledger.totalOutstanding(),
             netBalance = ledger.netBalance(),
-            customersOwing = db.rawQueryOne("SELECT COUNT(*) AS n FROM v_CustomerBalance WHERE balance > 0")!!.long("n"),
+            customersOwing = db.rawQueryOne("SELECT COUNT(*) AS n FROM v_CustomerBalance WHERE balance > 0")?.long("n") ?: 0L,
             activeProducts = db.count("Product", Where.eq("isActive" to 1)),
         )
     }
@@ -138,14 +159,17 @@ class ReportRepository internal constructor(
         topProducts = topProducts(from, to, topLimit),
     )
 
-    private fun resolveDate(date: String?): String? =
-        if (date.clean() == null) db.today() else db.normalizeDate(date!!)
+    /** Null/blank -> today. Otherwise the normalized date, or null when it is not a valid date. */
+    private fun resolveDate(date: String?): String? {
+        val text = date.clean() ?: return db.today()
+        return db.normalizeDate(text)
+    }
 
     private fun weekStart(end: String): String =
-        db.rawQueryOne("SELECT date(?, '-6 days') AS d", listOf(end))!!.string("d")
+        db.rawQueryOne("SELECT date(?, '-6 days') AS d", listOf(end))?.stringOrNull("d") ?: end
 
     private fun monthStart(end: String): String =
-        db.rawQueryOne("SELECT date(?, 'start of month') AS d", listOf(end))!!.string("d")
+        db.rawQueryOne("SELECT date(?, 'start of month') AS d", listOf(end))?.stringOrNull("d") ?: end
 
     private fun badDate(date: String?): RepoResult.Failure =
         fail(RepoError.INVALID_INPUT, "Invalid date '$date', expected yyyy-MM-dd")

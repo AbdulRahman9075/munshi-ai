@@ -216,29 +216,10 @@ class SalesRepository internal constructor(
                         "unitCost" to line.unitCost,
                     ),
                 )
-                db.insert(
-                    "InventoryMovement",
-                    mapOf(
-                        "productId" to line.productId,
-                        "movementType" to "SALE",
-                        "quantity" to -line.quantity,
-                        "referenceTransactionId" to txnId,
-                    ),
-                )
+
             }
 
-            if (dueNow > 0.0 && customerId != null) {
-                db.insert(
-                    "LedgerEntry",
-                    mapOf(
-                        "customerId" to customerId,
-                        "entryType" to "CREDIT",
-                        "amount" to dueNow,
-                        "transactionId" to txnId,
-                        "source" to req.source.name,
-                    ),
-                )
-            }
+
             txnId
         }
 
