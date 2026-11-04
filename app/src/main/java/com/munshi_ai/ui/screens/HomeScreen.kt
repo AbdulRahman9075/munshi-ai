@@ -1,11 +1,6 @@
 package com.munshi_ai.ui.screens
 
-//import java.time.LocalDate
-//import java.time.format.DateTimeFormatter
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,465 +9,468 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.munshi_ai.data.repository.CustomerInfo
 import com.munshi_ai.data.repository.DailySales
+import com.munshi_ai.data.repository.DashboardSummary
+import com.munshi_ai.data.repository.InventoryValuation
 import com.munshi_ai.data.repository.MunshiRepository
+import com.munshi_ai.data.repository.ProductInfo
+import com.munshi_ai.data.repository.ProductSalesRow
+import com.munshi_ai.data.repository.PurchaseSummary
+import com.munshi_ai.data.repository.SalesSummary
+import com.munshi_ai.data.repository.StockInfo
 import com.munshi_ai.data.repository.TransactionFilter
+import com.munshi_ai.ui.common.DateRanges
+import com.munshi_ai.ui.common.LocalAppConfig
+import com.munshi_ai.ui.common.NearEndEffect
+import com.munshi_ai.ui.common.PagedList
+import com.munshi_ai.ui.common.dayOfMonthLabel
+import com.munshi_ai.ui.common.formatCompact
+import com.munshi_ai.ui.common.formatMoney
+import com.munshi_ai.ui.common.formatQuantity
+import com.munshi_ai.ui.common.weekdayLabel
+import com.munshi_ai.ui.components.AppHeader
+import com.munshi_ai.ui.components.ChipKind
+import com.munshi_ai.ui.components.DonutChart
+import com.munshi_ai.ui.components.DonutPart
+import com.munshi_ai.ui.components.EmptyState
+import com.munshi_ai.ui.components.ErrorState
+import com.munshi_ai.ui.components.LegendDot
+import com.munshi_ai.ui.components.LoadingBox
+import com.munshi_ai.ui.components.RankedBars
+import com.munshi_ai.ui.components.RankedItem
+import com.munshi_ai.ui.components.ReceiptDialog
+import com.munshi_ai.ui.components.SearchField
+import com.munshi_ai.ui.components.SectionHeader
+import com.munshi_ai.ui.components.StatCard
+import com.munshi_ai.ui.components.StatusChip
+import com.munshi_ai.ui.components.SurfaceCard
+import com.munshi_ai.ui.components.TransactionRow
+import com.munshi_ai.ui.components.TrendChart
+import com.munshi_ai.ui.components.CustomerRow
+import com.munshi_ai.ui.navigation.AppNavigator
+import com.munshi_ai.ui.navigation.Route
+import com.munshi_ai.ui.navigation.Routes
+import com.munshi_ai.ui.theme.extra
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
-private val DashboardInk = Color(0xFF172B4D)
-private val DashboardMuted = Color(0xFF738198)
-private val DashboardGreen = Color(0xFF16856B)
-private val DashboardGreenSoft = Color(0xFFE7F5F0)
-private val DashboardBlue = Color(0xFF4263EB)
-private val DashboardBlueSoft = Color(0xFFEEF1FF)
-private val DashboardOrange = Color(0xFFD97706)
-private val DashboardOrangeSoft = Color(0xFFFFF3E0)
-private val DashboardBorder = Color(0xFFE6EBF2)
-private val DashboardBackground = Color(0xFFF5F7FB)
+private enum class HomePeriod(val label: String, val days: Int) {
+    TODAY("Today", 1),
+    WEEK("7 days", 7),
+    MONTH("30 days", 30),
+}
 
 private data class HomeData(
-    val shopName: String,
-    val symbol: String,
-    val sales: Double,
-    val transactionCount: Long,
-    val outstanding: Double,
-    val lowStock: Long,
-    val activeProducts: Long,
-    val weeklySales: List<DailySales>,
-    val recent: List<com.munshi_ai.data.repository.TransactionHeader>,
+    val summary: SalesSummary,
+    val purchases: PurchaseSummary,
+    val valuation: InventoryValuation,
+    val dashboard: DashboardSummary,
+    val trend: List<DailySales>,
+    val topProducts: List<ProductSalesRow>,
+    val lowStock: List<StockInfo>,
 )
 
-private fun loadHome(repo: MunshiRepository): HomeData {
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val dayFormat = SimpleDateFormat("EEE", Locale.ENGLISH)
+private data class SearchResults(val products: List<ProductInfo>, val customers: List<CustomerInfo>)
 
-    // Get today's date using APIs compatible with minSdk 24.
-    val today = Calendar.getInstance()
-
-    // Calculate the date range for the last seven days.
-    val end = dateFormat.format(today.time)
-
-    val startCalendar = today.clone() as Calendar
-    startCalendar.add(Calendar.DAY_OF_YEAR, -6)
-    val start = dateFormat.format(startCalendar.time)
-
-    val dashboard = repo.reports.dashboard()
-
-    // Fetch sales records for the last seven days.
-    val byDay = repo.reports.dailySales(start, end).associateBy { it.day }
-
-    val week = (0..6).map { offset ->
-        val dayCalendar = today.clone() as Calendar
-
-        // Generate dates from six days ago through today.
-        dayCalendar.add(Calendar.DAY_OF_YEAR, offset - 6)
-
-        val key = dateFormat.format(dayCalendar.time)
-        val existing = byDay[key]
-
-        DailySales(
-            day = dayFormat.format(dayCalendar.time),
-            transactionCount = existing?.transactionCount ?: 0L,
-            totalSales = existing?.totalSales ?: 0.0,
-            cashCollected = existing?.cashCollected ?: 0.0,
-            creditGiven = existing?.creditGiven ?: 0.0,
-        )
-    }
-
+/** Blocking: run on Dispatchers.IO. Everything comes from the repositories. */
+private fun loadHome(repo: MunshiRepository, period: HomePeriod): HomeData {
+    val to = DateRanges.today()
+    val from = DateRanges.daysAgo(period.days - 1)
+    val chartDays = if (period == HomePeriod.TODAY) 7 else period.days
+    val chartFrom = DateRanges.daysAgo(chartDays - 1)
+    val byDay = repo.reports.dailySales(chartFrom, to).associateBy { it.day }
+    val trend = DateRanges.between(chartFrom, to).map { day -> byDay[day] ?: DailySales(day, 0L, 0.0, 0.0, 0.0) }
     return HomeData(
-        shopName = repo.settings.getShopName().ifBlank { "MunshiAI" },
-        symbol = repo.settings.getCurrency().symbol,
-        sales = dashboard.today.totalSales,
-        transactionCount = dashboard.today.transactionCount,
-        outstanding = dashboard.totalOutstanding,
-        lowStock = dashboard.lowStockCount,
-        activeProducts = dashboard.activeProducts,
-        weeklySales = week,
-        recent = repo.sales.listTransactions(
-            TransactionFilter(type = "SALE", limit = 8)
-        ),
+        summary = repo.reports.salesSummary(from, to),
+        purchases = repo.summaries.purchaseSummary(from, to),
+        valuation = repo.summaries.inventoryValuation(),
+        dashboard = repo.reports.dashboard(),
+        trend = trend,
+        topProducts = repo.reports.topProducts(from, to, 5),
+        lowStock = repo.inventory.listLowStock(),
     )
 }
-@Composable
-fun HomeScreen(repo: MunshiRepository, onNavigate: (String) -> Unit) {
-    var data by remember { mutableStateOf<HomeData?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf("") }
-    var refreshKey by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(refreshKey) {
-        isLoading = true
-        error = ""
+@Composable
+fun HomeScreen(repo: MunshiRepository, nav: AppNavigator) {
+    val config = LocalAppConfig.current
+    val symbol = config.symbol
+    var period by rememberSaveable { mutableStateOf(HomePeriod.TODAY.name) }
+    val selectedPeriod = HomePeriod.valueOf(period)
+    var search by rememberSaveable { mutableStateOf("") }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var data by remember { mutableStateOf<HomeData?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var results by remember { mutableStateOf<SearchResults?>(null) }
+    var receiptId by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(selectedPeriod, refreshKey) {
+        error = null
         try {
-            data = withContext(Dispatchers.IO) { loadHome(repo) }
+            data = withContext(Dispatchers.IO) { loadHome(repo, selectedPeriod) }
         } catch (e: Exception) {
-            error = e.message ?: "Unable to load dashboard data."
-        } finally {
-            isLoading = false
+            error = e.message ?: "Could not load the dashboard."
         }
     }
 
-    val current = data
+    LaunchedEffect(search) {
+        if (search.isBlank()) {
+            results = null
+        } else {
+            results = withContext(Dispatchers.IO) {
+                SearchResults(
+                    products = repo.products.searchProducts(search, 8),
+                    customers = repo.customers.searchCustomers(search, 8),
+                )
+            }
+        }
+    }
+
+    val recent = remember(refreshKey) {
+        PagedList<com.munshi_ai.data.repository.TransactionHeader>(pageSize = 10) { offset, limit ->
+            repo.sales.listTransactions(TransactionFilter(limit = limit, offset = offset))
+        }
+    }
+    LaunchedEffect(recent) { recent.reload() }
+    val listState = rememberLazyListState()
+    NearEndEffect(listState, recent)
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(DashboardBackground),
-        contentPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(15.dp),
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("YOUR BUSINESS", color = DashboardMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text(current?.shopName ?: "MunshiAI", color = DashboardInk, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Here’s your shop at a glance", color = DashboardMuted, fontSize = 13.sp)
-                }
-                Surface(
-                    modifier = Modifier.size(46.dp),
-                    shape = CircleShape,
-                    color = DashboardGreenSoft,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("M", color = DashboardGreen, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            AppHeader(
+                title = config.shopName,
+                subtitle = "Your shop at a glance",
+                onAvatarClick = { nav.push(Route(Routes.SETTINGS)) },
+                actions = {
+                    IconButton(onClick = { nav.push(Route(Routes.REPORTS)) }) {
+                        Icon(Icons.Filled.DateRange, contentDescription = "Open reports")
                     }
-                }
-            }
+                },
+            )
+        }
+        item {
+            SearchField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = "Search products or customers",
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
-        if (isLoading && current == null) {
-            item {
-                Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = DashboardGreen)
-                }
-            }
-        }
-
-        if (error.isNotBlank()) {
-            item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Dashboard could not load", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                        Text(error, color = DashboardMuted, fontSize = 12.sp)
-                        TextButton(onClick = { refreshKey++ }) { Text("Try again") }
-                    }
-                }
-            }
-        }
-
-        if (current != null) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = DashboardInk),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).background(Color(0xFF5FE0B5), CircleShape))
-                            Spacer(Modifier.width(8.dp))
-                            Text("TODAY'S SALES", color = Color(0xFFCBD6E6), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                            Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { refreshKey++ }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
-                                Text("Refresh")
+        if (search.isNotBlank()) {
+            val found = results
+            if (found == null) {
+                item { LoadingBox() }
+            } else if (found.products.isEmpty() && found.customers.isEmpty()) {
+                item { EmptyState("No matches", "Nothing in your products or customers matches \"$search\".") }
+            } else {
+                if (found.products.isNotEmpty()) {
+                    item { SectionHeader("Products", Modifier.padding(horizontal = 16.dp)) }
+                    items(found.products, key = { "p" + it.id }) { product ->
+                        SurfaceCard(Modifier.padding(horizontal = 16.dp), onClick = { nav.push(Route(Routes.PRODUCT, product.id)) }) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(product.name, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${formatQuantity(product.stockQuantity)} ${product.unit} in stock · ${formatMoney(symbol, product.sellingPrice)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (product.isLowStock) StatusChip("Low stock", ChipKind.WARNING)
                             }
                         }
-                        Text(money(current.symbol, current.sales), color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(5.dp))
-                        Text("${current.transactionCount} completed sale(s) today", color = Color(0xFFCBD6E6), fontSize = 12.sp)
-                        Spacer(Modifier.height(18.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { onNavigate("POS") },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = DashboardGreen),
-                            ) { Text("+ New sale", fontWeight = FontWeight.SemiBold) }
-                            OutlinedButton(
-                                onClick = { onNavigate("Inventory") },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            ) { Text("Inventory") }
-                        }
+                    }
+                }
+                if (found.customers.isNotEmpty()) {
+                    item { SectionHeader("Customers", Modifier.padding(horizontal = 16.dp)) }
+                    items(found.customers, key = { "c" + it.id }) { customer ->
+                        CustomerRow(
+                            customer = customer,
+                            symbol = symbol,
+                            onClick = { nav.push(Route(Routes.LEDGER, customer.id)) },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
                     }
                 }
             }
-
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Outstanding credit",
-                        value = money(current.symbol, current.outstanding),
-                        caption = "Customers owe",
-                        symbol = "↗",
-                        iconBg = DashboardBlueSoft,
-                        iconColor = DashboardBlue,
-                    )
-                    MetricCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Low-stock items",
-                        value = current.lowStock.toString(),
-                        caption = "Need attention",
-                        symbol = "!",
-                        iconBg = DashboardOrangeSoft,
-                        iconColor = DashboardOrange,
-                    )
-                }
+        } else {
+            val current = data
+            if (current == null && error == null) item { LoadingBox(message = "Loading your dashboard") }
+            if (error != null) {
+                item { ErrorState(error ?: "", onRetry = { refreshKey++ }) }
             }
-
-            item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(0.dp),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Sales overview", color = DashboardInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Text("Last 7 days", color = DashboardMuted, fontSize = 12.sp)
-                            }
-                            Text(
-                                money(current.symbol, current.weeklySales.sumOf { it.totalSales }),
-                                color = DashboardGreen,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+            if (current != null) {
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(HomePeriod.entries.toList()) { option ->
+                            FilterChip(
+                                selected = option == selectedPeriod,
+                                onClick = { period = option.name },
+                                label = { Text(option.label) },
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
-                        SalesChart(current.weeklySales)
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            current.weeklySales.forEach {
-                                Text(it.day, color = DashboardMuted, fontSize = 10.sp)
+                    }
+                }
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            StatCard(
+                                title = "Sales",
+                                value = formatMoney(symbol, current.summary.totalSales),
+                                caption = "${current.summary.transactionCount} sale(s)",
+                                icon = Icons.Filled.ShoppingCart,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StatCard(
+                                title = "Purchases",
+                                value = formatMoney(symbol, current.purchases.value),
+                                caption = "Stock received, at current cost",
+                                icon = Icons.Filled.Add,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                tintContainer = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            StatCard(
+                                title = "Gross profit",
+                                value = formatMoney(symbol, current.summary.profit),
+                                caption = "After discounts",
+                                icon = Icons.Filled.Info,
+                                tint = MaterialTheme.extra.success,
+                                tintContainer = MaterialTheme.extra.successContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StatCard(
+                                title = "Outstanding credit",
+                                value = formatMoney(symbol, current.dashboard.totalOutstanding),
+                                caption = "${current.dashboard.customersOwing} customer(s) owe",
+                                icon = Icons.Filled.Person,
+                                tint = MaterialTheme.extra.warning,
+                                tintContainer = MaterialTheme.extra.warningContainer,
+                                onClick = { nav.openTab(Routes.CUSTOMERS) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        StatCard(
+                            title = "Inventory",
+                            value = formatMoney(symbol, current.valuation.costValue),
+                            caption = "Stock value at cost · ${current.valuation.activeProducts} products · " +
+                                "${current.dashboard.lowStockCount} low on stock",
+                            icon = Icons.AutoMirrored.Filled.List,
+                            onClick = { nav.openTab(Routes.INVENTORY) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                item {
+                    SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            SectionHeader(
+                                title = "Sales trend",
+                                subtitle = "Last ${current.trend.size} days",
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            if (current.trend.all { it.totalSales <= 0.0 }) {
+                                Text(
+                                    "No sales in this period yet.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                TrendChart(
+                                    values = current.trend.map { it.totalSales },
+                                    labels = current.trend.map { if (current.trend.size <= 7) weekdayLabel(it.day) else dayOfMonthLabel(it.day) },
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "Highest day: " + formatMoney(symbol, current.trend.maxOf { it.totalSales }),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
                 }
-            }
-
-            item {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text("Recent transactions", color = DashboardInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Latest completed sales", color = DashboardMuted, fontSize = 12.sp)
-                    }
-                    TextButton(onClick = { refreshKey++ }) { Text("Refresh") }
-                }
-            }
-
-            if (current.recent.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(vertical = 25.dp, horizontal = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text("▤", color = DashboardMuted, fontSize = 28.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text("No transactions yet", color = DashboardInk, fontWeight = FontWeight.SemiBold)
-                            Text("Your sales history will appear here.", color = DashboardMuted, fontSize = 12.sp)
+                    SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            SectionHeader(title = "Cash and credit", subtitle = selectedPeriod.label)
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                DonutChart(
+                                    parts = listOf(
+                                        DonutPart(current.summary.cashCollected, MaterialTheme.colorScheme.primary),
+                                        DonutPart(current.summary.creditGiven, MaterialTheme.extra.warning),
+                                    ),
+                                    centerText = if (current.summary.totalSales > 0.0) {
+                                        "${Math.round(current.summary.cashCollected / current.summary.totalSales * 100)}% paid"
+                                    } else {
+                                        "No sales"
+                                    },
+                                )
+                                Spacer(Modifier.width(20.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    LegendDot(MaterialTheme.colorScheme.primary, "Collected " + formatMoney(symbol, current.summary.cashCollected))
+                                    LegendDot(MaterialTheme.extra.warning, "On khata " + formatMoney(symbol, current.summary.creditGiven))
+                                }
+                            }
                         }
                     }
                 }
-            } else {
-                items(current.recent, key = { it.id }) { transaction ->
-                    TransactionCard(
-                        receipt = transaction.receiptNo ?: "Sale #${transaction.id}",
-                        customer = transaction.customerName?.takeIf { it.isNotBlank() } ?: "Walk-in customer",
-                        time = transaction.timestamp,
-                        amount = money(current.symbol, transaction.totalAmount),
-                        paymentStatus = transaction.paymentStatus,
-                    )
+                item {
+                    SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            SectionHeader(title = "Top products", subtitle = "By sales, ${selectedPeriod.label.lowercase()}")
+                            Spacer(Modifier.height(12.dp))
+                            if (current.topProducts.isEmpty()) {
+                                Text(
+                                    "No products sold in this period yet.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                val biggest = current.topProducts.maxOf { it.revenue }.coerceAtLeast(1.0)
+                                RankedBars(
+                                    current.topProducts.map {
+                                        RankedItem(
+                                            label = it.name,
+                                            valueText = formatMoney(symbol, it.revenue),
+                                            fraction = (it.revenue / biggest).toFloat(),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            SectionHeader(
+                                title = "Low-stock alerts",
+                                subtitle = if (current.lowStock.isEmpty()) "Everything is above its alert level" else "${current.lowStock.size} product(s) need restocking",
+                                actionLabel = if (current.lowStock.isEmpty()) null else "Inventory",
+                                onAction = { nav.openTab(Routes.INVENTORY) },
+                            )
+                            if (current.lowStock.isNotEmpty()) Spacer(Modifier.height(8.dp))
+                            current.lowStock.take(5).forEach { stock ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.extra.warning)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(stock.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "${formatQuantity(stock.stockQuantity)} ${stock.unit} left",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (current.lowStock.size > 5) {
+                                Text(
+                                    "and ${current.lowStock.size - 5} more",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item { QuickAction("New sale") { nav.openTab(Routes.POS) } }
+                        item { QuickAction("Add product") { nav.openTab(Routes.INVENTORY) } }
+                        item { QuickAction("Receive payment") { nav.openTab(Routes.CUSTOMERS) } }
+                        item { QuickAction("Reports") { nav.push(Route(Routes.REPORTS)) } }
+                        item { QuickAction("AI command") { nav.openTab(Routes.ASSISTANT) } }
+                    }
                 }
             }
 
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallSummary("Active products", current.activeProducts.toString(), Modifier.weight(1f))
-                    SmallSummary("Sales this week", current.weeklySales.sumOf { it.transactionCount }.toString(), Modifier.weight(1f))
+                SectionHeader(
+                    title = "Recent transactions",
+                    subtitle = "Tap one to see its receipt",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    actionLabel = "Refresh",
+                    onAction = { refreshKey++ },
+                )
+            }
+            items(recent.items, key = { it.id }) { transaction ->
+                TransactionRow(
+                    transaction = transaction,
+                    symbol = symbol,
+                    onClick = { receiptId = transaction.id },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            if (recent.isLoading) item { LoadingBox() }
+            if (recent.error != null && !recent.isLoading) {
+                item { ErrorState(recent.error ?: "", onRetry = { refreshKey++ }) }
+            }
+            if (recent.hasLoaded && recent.items.isEmpty() && !recent.isLoading && recent.error == null) {
+                item {
+                    EmptyState(
+                        title = "No transactions yet",
+                        message = "Completed sales will appear here.",
+                        actionLabel = "Make a sale",
+                        onAction = { nav.openTab(Routes.POS) },
+                    )
                 }
             }
         }
     }
+
+    receiptId?.let { id -> ReceiptDialog(repo, id, onDismiss = { receiptId = null }) }
 }
 
 @Composable
-private fun MetricCard(
-    modifier: Modifier,
-    title: String,
-    value: String,
-    caption: String,
-    symbol: String,
-    iconBg: Color,
-    iconColor: Color,
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(0.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Box(Modifier.size(32.dp).background(iconBg, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                Text(symbol, color = iconColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(value, color = DashboardInk, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            Text(title, color = DashboardInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(3.dp))
-            Text(caption, color = DashboardMuted, fontSize = 10.sp)
-        }
-    }
+private fun QuickAction(label: String, onClick: () -> Unit) {
+    androidx.compose.material3.AssistChip(onClick = onClick, label = { Text(label) })
 }
-
-@Composable
-private fun SmallSummary(title: String, value: String, modifier: Modifier) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(0.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(13.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, color = DashboardMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-            Text(value, color = DashboardInk, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        }
-    }
-}
-
-@Composable
-private fun TransactionCard(
-    receipt: String,
-    customer: String,
-    time: String,
-    amount: String,
-    paymentStatus: String,
-) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(0.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(40.dp).background(DashboardGreenSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                Text("↙", color = DashboardGreen, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(customer, color = DashboardInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(3.dp))
-                Text("$receipt · ${time.take(16)}", color = DashboardMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(amount, color = DashboardInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                val statusColor = if (paymentStatus == "PAID") DashboardGreen else DashboardOrange
-                Text(paymentStatus.lowercase().replaceFirstChar { it.uppercase() }, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SalesChart(points: List<DailySales>) {
-    Canvas(Modifier.fillMaxWidth().height(132.dp)) {
-        if (points.isEmpty()) return@Canvas
-        val values = points.map { it.totalSales.coerceAtLeast(0.0).toFloat() }
-        val maxValue = (values.maxOrNull() ?: 0f).coerceAtLeast(1f)
-        val left = 5f
-        val right = size.width - 5f
-        val top = 8f
-        val bottom = size.height - 8f
-        val chartHeight = bottom - top
-        val chartWidth = right - left
-
-        for (i in 0..3) {
-            val y = top + chartHeight * i / 3f
-            drawLine(DashboardBorder, Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
-        }
-
-        val coords = values.mapIndexed { index, value ->
-            val x = if (values.size == 1) left + chartWidth / 2f
-            else left + chartWidth * index / (values.size - 1).toFloat()
-            val y = bottom - (value / maxValue) * chartHeight
-            Offset(x, y)
-        }
-        val area = Path().apply {
-            moveTo(coords.first().x, bottom)
-            coords.forEach { lineTo(it.x, it.y) }
-            lineTo(coords.last().x, bottom)
-            close()
-        }
-        drawPath(area, DashboardGreenSoft)
-        val line = Path().apply {
-            moveTo(coords.first().x, coords.first().y)
-            coords.drop(1).forEach { lineTo(it.x, it.y) }
-        }
-        drawPath(line, DashboardGreen, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-        coords.forEach { point ->
-            drawCircle(Color.White, radius = 5.dp.toPx(), center = point)
-            drawCircle(DashboardGreen, radius = 3.dp.toPx(), center = point)
-        }
-    }
-}
-
-private fun money(symbol: String, amount: Double): String =
-    "$symbol ${String.format(Locale.US, "%,.2f", amount)}"
