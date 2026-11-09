@@ -148,9 +148,9 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
             }
         }
     }
-    LaunchedEffect(historyKey) {
-        examples = withContext(Dispatchers.IO) { AssistantPromptBuilder.exampleCommands(repo) }
-    }
+//    LaunchedEffect(historyKey) {
+//        examples = withContext(Dispatchers.IO) { AssistantPromptBuilder.exampleCommands(repo) }
+//    }
     // The prompt preview follows what is typed, using records from the database.
     LaunchedEffect(input, includeContext) {
         prepared = if (input.isBlank()) null else withContext(Dispatchers.IO) {

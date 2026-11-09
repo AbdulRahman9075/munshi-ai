@@ -133,25 +133,25 @@ object AssistantPromptBuilder {
      * Example commands filled in with real product and customer names from the database.
      * Returns an empty list when the shop has no products and no customers yet.
      */
-    fun exampleCommands(repo: MunshiRepository): List<String> {
-        val examples = ArrayList<String>()
-        val product = repo.products.listProducts(limit = 1).firstOrNull()
-        val customer = repo.customers.listCustomers(limit = 1).firstOrNull()
-        if (product != null) {
-            val spoken = repo.products.listAliases(product.id).firstOrNull() ?: product.name
-            examples += "$spoken ka stock check karo"
-            if (customer != null) {
-                examples += "2 ${product.unit} $spoken ${customer.name} ko udhaar de do"
-            } else {
-                examples += "1 ${product.unit} $spoken becho"
-            }
-            examples += "5 ${product.unit} $spoken stock mein add karo"
-        }
-        if (customer != null) {
-            examples += "${customer.name} ka balance batao"
-            examples += "${customer.name} ne 500 rupay jama kiye"
-        }
-        if (examples.isNotEmpty()) examples += "aaj ki sales report dikhao"
-        return examples
-    }
+//    fun exampleCommands(repo: MunshiRepository): List<String> {
+//        val examples = ArrayList<String>()
+//        val product = repo.products.listProducts(limit = 1).firstOrNull()
+//        val customer = repo.customers.listCustomers(limit = 1).firstOrNull()
+//        if (product != null) {
+//            val spoken = repo.products.listAliases(product.id).firstOrNull() ?: product.name
+//            examples += "$spoken ka stock check karo"
+//            if (customer != null) {
+//                examples += "2 ${product.unit} $spoken ${customer.name} ko udhaar de do"
+//            } else {
+//                examples += "1 ${product.unit} $spoken becho"
+//            }
+//            examples += "5 ${product.unit} $spoken stock mein add karo"
+//        }
+//        if (customer != null) {
+//            examples += "${customer.name} ka balance batao"
+//            examples += "${customer.name} ne 500 rupay jama kiye"
+//        }
+//        if (examples.isNotEmpty()) examples += "aaj ki sales report dikhao"
+//        return examples
+//    }
 }
