@@ -1,0 +1,2523 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "4.0"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "preview",
+        "clarify",
+        "reject"
+      ]
+    },
+    "calls": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "make_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "quantity": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "sellPrice": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "multipleOf": 0.01
+                        },
+                        "costPrice": {
+                          "type": "number",
+                          "minimum": 0,
+                          "multipleOf": 0.01
+                        },
+                        "line_total": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "multipleOf": 0.01
+                        }
+                      },
+                      "required": [
+                        "product",
+                        "quantity",
+                        "unit"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "total_amount": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "discount_amount": {
+                    "type": "number",
+                    "minimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "payment": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "cash",
+                          "credit",
+                          "mixed"
+                        ]
+                      },
+                      "paid_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "credit_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "tendered_amount": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "change_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "additionalProperties": false,
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "mode": {
+                              "const": "mixed"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "paid_amount",
+                            "credit_amount"
+                          ],
+                          "properties": {
+                            "paid_amount": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "multipleOf": 0.01
+                            },
+                            "credit_amount": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "multipleOf": 0.01
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "mode": {
+                              "const": "credit"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "paid_amount": {
+                              "const": 0
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "mode": {
+                              "const": "cash"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "credit_amount": {
+                              "const": 0
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "items",
+                  "payment"
+                ],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "payment": {
+                          "properties": {
+                            "mode": {
+                              "enum": [
+                                "credit",
+                                "mixed"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "customer"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "quote_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "spend_amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "multipleOf": 0.01
+                        }
+                      },
+                      "required": [
+                        "product",
+                        "spend_amount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "refund_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "original_sale": {
+                    "type": "object",
+                    "properties": {
+                      "receipt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "sale_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "anyOf": [
+                      {
+                        "required": [
+                          "receipt"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "sale_id"
+                        ]
+                      }
+                    ]
+                  },
+                  "scope": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "full",
+                          "lines",
+                          "amount"
+                        ]
+                      },
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "product": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "quantity": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "original_line_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "inventory_disposition": {
+                              "type": "string",
+                              "enum": [
+                                "saleable",
+                                "quarantine",
+                                "write_off"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "product",
+                            "quantity",
+                            "unit",
+                            "inventory_disposition"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "amount": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "inventory_disposition": {
+                        "type": "string",
+                        "enum": [
+                          "saleable",
+                          "quarantine",
+                          "write_off",
+                          "no_goods"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false,
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "kind": {
+                              "const": "full"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "inventory_disposition"
+                          ],
+                          "properties": {
+                            "items": false,
+                            "amount": false,
+                            "inventory_disposition": {
+                              "type": "string",
+                              "enum": [
+                                "saleable",
+                                "quarantine",
+                                "write_off"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "kind": {
+                              "const": "lines"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "items"
+                          ],
+                          "properties": {
+                            "amount": false,
+                            "inventory_disposition": false
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "kind": {
+                              "const": "amount"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "amount",
+                            "inventory_disposition"
+                          ],
+                          "properties": {
+                            "items": false,
+                            "inventory_disposition": {
+                              "const": "no_goods"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "settlement": {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "cash",
+                          "original_method",
+                          "reduce_debt",
+                          "customer_credit",
+                          "mixed"
+                        ]
+                      },
+                      "cash_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "debt_reduction": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "credit_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      }
+                    },
+                    "required": [
+                      "method"
+                    ],
+                    "additionalProperties": false,
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "method": {
+                              "const": "mixed"
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "cash_amount",
+                            "debt_reduction",
+                            "credit_amount"
+                          ]
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "method": {
+                              "const": "cash"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "debt_reduction": false,
+                            "credit_amount": false
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "method": {
+                              "const": "reduce_debt"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "cash_amount": false,
+                            "credit_amount": false
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "method": {
+                              "const": "customer_credit"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "cash_amount": false,
+                            "debt_reduction": false
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "method": {
+                              "const": "original_method"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "cash_amount": false,
+                            "debt_reduction": false,
+                            "credit_amount": false
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "original_sale",
+                  "scope",
+                  "settlement"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "exchange_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "return": {
+                    "type": "object",
+                    "properties": {
+                      "original_sale": {
+                        "type": "object",
+                        "properties": {
+                          "receipt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "sale_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "customer": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false,
+                        "anyOf": [
+                          {
+                            "required": [
+                              "receipt"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "sale_id"
+                            ]
+                          }
+                        ]
+                      },
+                      "scope": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "lines",
+                              "amount"
+                            ]
+                          },
+                          "items": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 32,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "product": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                },
+                                "quantity": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                },
+                                "original_line_id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                },
+                                "inventory_disposition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "saleable",
+                                    "quarantine",
+                                    "write_off"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "product",
+                                "quantity",
+                                "unit",
+                                "inventory_disposition"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "amount": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "inventory_disposition": {
+                            "type": "string",
+                            "enum": [
+                              "saleable",
+                              "quarantine",
+                              "write_off",
+                              "no_goods"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false,
+                        "allOf": [
+                          {
+                            "if": {
+                              "properties": {
+                                "kind": {
+                                  "const": "full"
+                                }
+                              }
+                            },
+                            "then": {
+                              "required": [
+                                "inventory_disposition"
+                              ],
+                              "properties": {
+                                "items": false,
+                                "amount": false,
+                                "inventory_disposition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "saleable",
+                                    "quarantine",
+                                    "write_off"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "kind": {
+                                  "const": "lines"
+                                }
+                              }
+                            },
+                            "then": {
+                              "required": [
+                                "items"
+                              ],
+                              "properties": {
+                                "amount": false,
+                                "inventory_disposition": false
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "kind": {
+                                  "const": "amount"
+                                }
+                              }
+                            },
+                            "then": {
+                              "required": [
+                                "amount",
+                                "inventory_disposition"
+                              ],
+                              "properties": {
+                                "items": false,
+                                "inventory_disposition": {
+                                  "const": "no_goods"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "settlement": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "cash",
+                              "original_method",
+                              "reduce_debt",
+                              "customer_credit",
+                              "mixed"
+                            ]
+                          },
+                          "cash_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "debt_reduction": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "credit_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          }
+                        },
+                        "required": [
+                          "method"
+                        ],
+                        "additionalProperties": false,
+                        "allOf": [
+                          {
+                            "if": {
+                              "properties": {
+                                "method": {
+                                  "const": "mixed"
+                                }
+                              }
+                            },
+                            "then": {
+                              "required": [
+                                "cash_amount",
+                                "debt_reduction",
+                                "credit_amount"
+                              ]
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "method": {
+                                  "const": "cash"
+                                }
+                              }
+                            },
+                            "then": {
+                              "properties": {
+                                "debt_reduction": false,
+                                "credit_amount": false
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "method": {
+                                  "const": "reduce_debt"
+                                }
+                              }
+                            },
+                            "then": {
+                              "properties": {
+                                "cash_amount": false,
+                                "credit_amount": false
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "method": {
+                                  "const": "customer_credit"
+                                }
+                              }
+                            },
+                            "then": {
+                              "properties": {
+                                "cash_amount": false,
+                                "debt_reduction": false
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "method": {
+                                  "const": "original_method"
+                                }
+                              }
+                            },
+                            "then": {
+                              "properties": {
+                                "cash_amount": false,
+                                "debt_reduction": false,
+                                "credit_amount": false
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "original_sale",
+                      "scope",
+                      "settlement"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "replacement": {
+                    "type": "object",
+                    "properties": {
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "product": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "quantity": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "sellPrice": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "multipleOf": 0.01
+                            },
+                            "costPrice": {
+                              "type": "number",
+                              "minimum": 0,
+                              "multipleOf": 0.01
+                            },
+                            "line_total": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "multipleOf": 0.01
+                            }
+                          },
+                          "required": [
+                            "product",
+                            "quantity",
+                            "unit"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "total_amount": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "discount_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "payment": {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "cash",
+                              "credit",
+                              "mixed"
+                            ]
+                          },
+                          "paid_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "credit_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "tendered_amount": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "change_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          }
+                        },
+                        "required": [
+                          "mode"
+                        ],
+                        "additionalProperties": false,
+                        "allOf": [
+                          {
+                            "if": {
+                              "properties": {
+                                "mode": {
+                                  "const": "mixed"
+                                }
+                              }
+                            },
+                            "then": {
+                              "required": [
+                                "paid_amount",
+                                "credit_amount"
+                              ],
+                              "properties": {
+                                "paid_amount": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "multipleOf": 0.01
+                                },
+                                "credit_amount": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "multipleOf": 0.01
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "mode": {
+                                  "const": "credit"
+                                }
+                              }
+                            },
+                            "then": {
+                              "properties": {
+                                "paid_amount": {
+                                  "const": 0
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "if": {
+                              "properties": {
+                                "mode": {
+                                  "const": "cash"
+                                }
+                              }
+                            },
+                            "then": {
+                              "properties": {
+                                "credit_amount": {
+                                  "const": 0
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "items",
+                      "payment"
+                    ],
+                    "additionalProperties": false,
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "payment": {
+                              "properties": {
+                                "mode": {
+                                  "enum": [
+                                    "credit",
+                                    "mixed"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "then": {
+                          "required": [
+                            "customer"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "return",
+                  "replacement"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "void_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "original_sale": {
+                    "type": "object",
+                    "properties": {
+                      "receipt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "sale_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "anyOf": [
+                      {
+                        "required": [
+                          "receipt"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "sale_id"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "original_sale"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "reverse_payment"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "payment_reference": {
+                    "type": "object",
+                    "properties": {
+                      "receipt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "payment_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false,
+                    "anyOf": [
+                      {
+                        "required": [
+                          "receipt"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "payment_id"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "payment_reference"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "record_payment"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "amount": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "payer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "digital"
+                    ]
+                  }
+                },
+                "required": [
+                  "customer",
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "check_balance"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "customer"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "check_stock"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "product"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "add_stock"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "product",
+                  "quantity",
+                  "unit"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "add_product"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "sellPrice": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "costPrice": {
+                    "type": "number",
+                    "minimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "product",
+                  "unit",
+                  "sellPrice",
+                  "costPrice",
+                  "quantity"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "set_price"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "sellPrice": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "costPrice": {
+                    "type": "number",
+                    "minimum": 0,
+                    "multipleOf": 0.01
+                  }
+                },
+                "required": [
+                  "product",
+                  "unit"
+                ],
+                "additionalProperties": false,
+                "anyOf": [
+                  {
+                    "required": [
+                      "sellPrice"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "costPrice"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "sales_report"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "today",
+                      "yesterday",
+                      "this_week",
+                      "last_week",
+                      "this_month"
+                    ]
+                  }
+                },
+                "required": [
+                  "period"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "undo_last"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "draft_calls": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "make_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "quantity": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "sellPrice": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "multipleOf": 0.01
+                        },
+                        "costPrice": {
+                          "type": "number",
+                          "minimum": 0,
+                          "multipleOf": 0.01
+                        },
+                        "line_total": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "multipleOf": 0.01
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "total_amount": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "discount_amount": {
+                    "type": "number",
+                    "minimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "payment": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "cash",
+                          "credit",
+                          "mixed"
+                        ]
+                      },
+                      "paid_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "credit_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "tendered_amount": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "change_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "quote_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "spend_amount": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "multipleOf": 0.01
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "refund_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "original_sale": {
+                    "type": "object",
+                    "properties": {
+                      "receipt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "sale_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "scope": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "full",
+                          "lines",
+                          "amount"
+                        ]
+                      },
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "product": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "quantity": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "original_line_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "inventory_disposition": {
+                              "type": "string",
+                              "enum": [
+                                "saleable",
+                                "quarantine",
+                                "write_off"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "amount": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "inventory_disposition": {
+                        "type": "string",
+                        "enum": [
+                          "saleable",
+                          "quarantine",
+                          "write_off",
+                          "no_goods"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "settlement": {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "cash",
+                          "original_method",
+                          "reduce_debt",
+                          "customer_credit",
+                          "mixed"
+                        ]
+                      },
+                      "cash_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "debt_reduction": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "credit_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "exchange_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "return": {
+                    "type": "object",
+                    "properties": {
+                      "original_sale": {
+                        "type": "object",
+                        "properties": {
+                          "receipt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "sale_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "customer": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "scope": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "lines",
+                              "amount"
+                            ]
+                          },
+                          "items": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 32,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "product": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                },
+                                "quantity": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                },
+                                "original_line_id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 160
+                                },
+                                "inventory_disposition": {
+                                  "type": "string",
+                                  "enum": [
+                                    "saleable",
+                                    "quarantine",
+                                    "write_off"
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "amount": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "inventory_disposition": {
+                            "type": "string",
+                            "enum": [
+                              "saleable",
+                              "quarantine",
+                              "write_off",
+                              "no_goods"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "settlement": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "cash",
+                              "original_method",
+                              "reduce_debt",
+                              "customer_credit",
+                              "mixed"
+                            ]
+                          },
+                          "cash_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "debt_reduction": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "credit_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "replacement": {
+                    "type": "object",
+                    "properties": {
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 32,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "product": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "quantity": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "sellPrice": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "multipleOf": 0.01
+                            },
+                            "costPrice": {
+                              "type": "number",
+                              "minimum": 0,
+                              "multipleOf": 0.01
+                            },
+                            "line_total": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "multipleOf": 0.01
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "total_amount": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "discount_amount": {
+                        "type": "number",
+                        "minimum": 0,
+                        "multipleOf": 0.01
+                      },
+                      "payment": {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "cash",
+                              "credit",
+                              "mixed"
+                            ]
+                          },
+                          "paid_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "credit_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "tendered_amount": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "multipleOf": 0.01
+                          },
+                          "change_amount": {
+                            "type": "number",
+                            "minimum": 0,
+                            "multipleOf": 0.01
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "void_sale"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "original_sale": {
+                    "type": "object",
+                    "properties": {
+                      "receipt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "sale_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "reverse_payment"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "payment_reference": {
+                    "type": "object",
+                    "properties": {
+                      "receipt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "payment_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      },
+                      "customer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "record_payment"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "amount": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "payer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "digital"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "check_balance"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "customer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "check_stock"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "add_stock"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "add_product"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "sellPrice": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "costPrice": {
+                    "type": "number",
+                    "minimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "set_price"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "sellPrice": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "multipleOf": 0.01
+                  },
+                  "costPrice": {
+                    "type": "number",
+                    "minimum": 0,
+                    "multipleOf": 0.01
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "sales_report"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "enum": [
+                      "today",
+                      "yesterday",
+                      "this_week",
+                      "last_week",
+                      "this_month"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "const": "undo_last"
+              },
+              "arguments": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "issues": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "call_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/arguments(?:/[^\\s/]+)*$"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "ambiguous",
+              "conflicting",
+              "confirmation_required",
+              "unavailable_context"
+            ]
+          }
+        },
+        "required": [
+          "call_index",
+          "path",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "none",
+        "needs_clarification",
+        "negated",
+        "hypothetical",
+        "statement_only",
+        "unsupported_operation",
+        "invalid_value",
+        "too_many_actions",
+        "duplicate_event",
+        "untrusted_instruction",
+        "out_of_domain"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "calls",
+    "draft_calls",
+    "issues",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MunshiAI v4 draft non-executing tool plans",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "preview"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "calls": {
+            "minItems": 1
+          },
+          "draft_calls": {
+            "maxItems": 0
+          },
+          "issues": {
+            "maxItems": 0
+          },
+          "reason": {
+            "const": "none"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "clarify"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "calls": {
+            "maxItems": 0
+          },
+          "draft_calls": {
+            "minItems": 1
+          },
+          "issues": {
+            "minItems": 1
+          },
+          "reason": {
+            "const": "needs_clarification"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "reject"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "calls": {
+            "maxItems": 0
+          },
+          "draft_calls": {
+            "maxItems": 0
+          },
+          "issues": {
+            "maxItems": 0
+          },
+          "reason": {
+            "not": {
+              "enum": [
+                "none",
+                "needs_clarification"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

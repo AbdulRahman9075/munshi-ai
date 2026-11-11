@@ -16,6 +16,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateMapOf
+import com.munshi_ai.experimental.ExperimentalOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,10 +63,14 @@ private enum class SettingsSection(val title: String, val keywords: String) {
     CURRENCY("Currency", "currency code symbol rupee pkr money"),
     RECEIPT("Receipt", "receipt header footer message print"),
     APPEARANCE("Appearance", "theme dark light system mode display"),
+    EXPERIMENTAL("Experimental", "experimental ai model v4 baskets customers refund exchange undo prices quotes cash credit reversal"),
     ABOUT("About", "about version offline data storage"),
 }
 
 private class SettingsForm(values: Map<String, String>) {
+    val experiments = mutableStateMapOf<String, Boolean>().apply {
+        ExperimentalOptions.all.forEach { put(it.key, values[it.key] == "true") }
+    }
     var shopName by mutableStateOf(values[KEY_SHOP_NAME] ?: "")
     var shopNameUrdu by mutableStateOf(values[KEY_SHOP_NAME_URDU] ?: "")
     var shopAddress by mutableStateOf(values[KEY_SHOP_ADDRESS] ?: "")
@@ -96,6 +104,7 @@ fun SettingsScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var experimentalTab by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val all = withContext(Dispatchers.IO) { repo.settings.getAll() }
@@ -112,6 +121,7 @@ fun SettingsScreen(
     }
 
     fun visible(section: SettingsSection): Boolean {
+        if ((section == SettingsSection.EXPERIMENTAL) != experimentalTab) return false
         val q = query.trim().lowercase()
         return q.isEmpty() || section.title.lowercase().contains(q) || section.keywords.contains(q)
     }
@@ -151,7 +161,7 @@ fun SettingsScreen(
                     KEY_SHOP_PHONE to current.shopPhone.trim(),
                     KEY_RECEIPT_HEADER to current.receiptHeader.trim(),
                     KEY_RECEIPT_FOOTER to current.receiptFooter.trim(),
-                )
+                ) + current.experiments.map { it.key to it.value.toString() }
                 for ((key, value) in textKeys) {
                     // Empty values are stored as empty text; AppSetting.value cannot be NULL.
                     if ((saved[key] ?: "") != value) {
@@ -190,12 +200,40 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !experimentalTab, onClick = { experimentalTab = false }, label = { Text("General") })
+                        FilterChip(selected = experimentalTab, onClick = { experimentalTab = true }, label = { Text("Experimental") })
+                    }
+                }
                 item { SearchField(query, { query = it }, "Search settings") }
                 if (message != null) {
                     item { NoticeCard(message = message ?: "", kind = ChipKind.SUCCESS) }
                 }
                 if (problem != null) {
                     item { NoticeCard(message = problem ?: "", title = "Not saved", kind = ChipKind.ERROR) }
+                }
+                if (visible(SettingsSection.EXPERIMENTAL)) {
+                    item {
+                        SurfaceCard(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SectionHeader("Experimental", subtitle = "Optional assistant features. Save changes to apply.")
+                                ExperimentalOptions.all.forEach { feature ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(feature.title, style = MaterialTheme.typography.titleSmall)
+                                            Text(feature.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Switch(
+                                            checked = current.experiments[feature.key] == true,
+                                            onCheckedChange = { current.experiments[feature.key] = it },
+                                            enabled = !saving && (feature.key == ExperimentalOptions.MODEL || current.experiments[ExperimentalOptions.MODEL] == true),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (visible(SettingsSection.SHOP)) {
                     item {

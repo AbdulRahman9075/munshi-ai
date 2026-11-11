@@ -1,0 +1,63 @@
+{
+  "tests": [
+    {
+      "suite": "com.example.munshi_ai.ExampleUnitTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "com.munshi_ai.command.CommandControllerGuardTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "com.munshi_ai.experimental.ExperimentalRepositoryTest",
+      "tests": 16,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "com.munshi_ai.experimental.V4ContractTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "suite": "com.munshi_ai.slm.PrefixCacheFilesTest",
+      "tests": 1,
+      "failures": 0,
+      "errors": 0
+    }
+  ],
+  "apk": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\app\\build\\outputs\\apk\\debug\\app-debug.apk",
+  "apk_bytes": 1084899863,
+  "bundled_v4_model_sha256": "d828c374b3bcc261ee5f8d61607646b2fec719d4a2407c68f1ef3c7c33f66772",
+  "native_arm64_library_present": true,
+  "device_install": "not performed; adb reports no devices",
+  "bundled_models": {
+    "munshiai.gguf": {
+      "bytes": 529296928,
+      "sha256": "6f6a6df28e253337ecb22d47936cc110c702184ee3dd9074c4952cf2aafdb47a"
+    },
+    "munshiai-v4-d828c374.gguf": {
+      "bytes": 529296928,
+      "sha256": "d828c374b3bcc261ee5f8d61607646b2fec719d4a2407c68f1ef3c7c33f66772"
+    }
+  },
+  "branch": "feature/experimental-v4-model",
+  "model_files_in_git": false,
+  "latest_checks_scope": "Code lint/build and artifact integrity only; no new tests or model inference after the latest user instruction.",
+  "tests_provenance": "Existing results from before the latest instruction; no additional tests created.",
+  "latest_code_check": {
+    "command": "JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true; gradlew.bat --no-daemon :app:lintDebug :app:assembleDebug --console=plain",
+    "result": "BUILD SUCCESSFUL",
+    "lint_results_by_level": {
+      "warning": 26
+    },
+    "lint_report": "app/build/reports/lint-results-debug.sarif",
+    "model_inference_run": false,
+    "additional_tests_created": false
+  }
+}

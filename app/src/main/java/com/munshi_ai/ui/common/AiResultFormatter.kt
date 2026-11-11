@@ -15,6 +15,7 @@ import com.munshi_ai.ui.components.ChipKind
 data class AiResultView(val title: String, val lines: List<String>, val kind: ChipKind)
 
 fun describeCommandResult(result: CommandControllerResult, symbol: String): AiResultView = when (result) {
+    is CommandControllerResult.Information -> AiResultView(result.title, result.lines, ChipKind.INFO)
     is CommandControllerResult.Success ->
         AiResultView("Done", result.executions.map { describeExecution(it, symbol) }, ChipKind.SUCCESS)
     is CommandControllerResult.NoAction ->
@@ -43,6 +44,7 @@ fun describeCommandResult(result: CommandControllerResult, symbol: String): AiRe
 }
 
 private fun describeExecution(execution: CommandExecution, symbol: String): String = when (val d = execution.data) {
+    is com.munshi_ai.experimental.ExperimentalOutcome -> d.lines.joinToString("\n")
     is SaleOutcome -> {
         val h = d.transaction.header
         buildString {

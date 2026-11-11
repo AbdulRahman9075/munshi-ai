@@ -24,6 +24,8 @@ data class SaleItemInput(
     val product: ProductRef,
     val quantity: Double,
     val unitPrice: Double? = null,
+    val unitCost: Double? = null,
+    val lineTotal: Double? = null,
 ) {
     constructor(productName: String, quantity: Double, unitPrice: Double? = null) :
         this(ProductRef(name = productName), quantity, unitPrice)

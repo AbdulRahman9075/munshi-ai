@@ -326,11 +326,12 @@ class SlmEngine(
         fun getInstance(
             context: Context,
             config: SlmConfig = SlmConfig()
-        ): SlmEngine =
-            instance ?: synchronized(this) {
-                instance ?: SlmEngine(context, config).also {
-                    instance = it
-                }
+        ): SlmEngine = synchronized(this) {
+            val current = instance
+            if (current != null && current.config == config) current else {
+                current?.unload()
+                SlmEngine(context, config).also { instance = it }
             }
+        }
     }
 }

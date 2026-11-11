@@ -24,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,6 +49,15 @@ import com.munshi_ai.command.MunshiCommandRepositoryAdapter
 import com.munshi_ai.command.ValidationResult
 import com.munshi_ai.data.repository.AiLogInfo
 import com.munshi_ai.data.repository.MunshiRepository
+import com.munshi_ai.data.repository.RepoResult
+import com.munshi_ai.data.repository.AiLogEntry
+import com.munshi_ai.data.repository.AiLogStatus
+import com.munshi_ai.command.CommandExecution
+import com.munshi_ai.experimental.ExperimentalFeatures
+import com.munshi_ai.experimental.ExperimentalPreparation
+import com.munshi_ai.experimental.V4Contract
+import com.munshi_ai.experimental.V4Runtime
+import org.json.JSONObject
 import com.munshi_ai.slm.FinishReason
 import com.munshi_ai.slm.MunshiSystemPrompt
 import com.munshi_ai.slm.SlmConfig
@@ -93,6 +103,7 @@ private sealed interface AiState {
         val modelText: String,
         val intents: String,
         val items: List<PreviewItem>,
+        val experimentalToken: String? = null,
     ) : AiState
     data class Finished(val rawInput: String, val result: CommandControllerResult, val modelText: String?, val inferenceMs: Long?) : AiState
 }
@@ -107,20 +118,33 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
     val symbol = LocalAppConfig.current.symbol
     val scope = rememberCoroutineScope()
 
+    var experiments by remember { mutableStateOf<ExperimentalFeatures?>(null) }
+    LaunchedEffect(Unit) { experiments = withContext(Dispatchers.IO) { ExperimentalFeatures.from(repo.settings.getAll()) } }
+    val features = experiments
+    if (features == null) { LoadingBox(); return }
+    val v4Contract = remember {
+        V4Contract(JSONObject(context.assets.open("slm/v4.schema.json").bufferedReader().use { it.readText() }))
+    }
+
     // Same engine configuration as before: the model, grammar and system prompt are not changed.
-    val engine = remember {
-        SlmEngine.getInstance(
+    var preparedEngine by remember(features.modelEnabled) { mutableStateOf<SlmEngine?>(null) }
+    LaunchedEffect(features.modelEnabled) {
+        preparedEngine = withContext(Dispatchers.IO) { SlmEngine.getInstance(
             context,
-            SlmConfig(
+            if (features.modelEnabled) V4Runtime.config(context) else SlmConfig(
                 systemPrompt = MunshiSystemPrompt.SYSTEM_PROMPT,
                 useExtraBufferTypes = false,
                 cacheSystemPrompt = true,
                 grammarAssetName = "intent.gbnf",
                 guardInvalidGrammar = true,
             ),
-        )
+        ) }
     }
-    val controller = remember { CommandController(MunshiCommandRepositoryAdapter(repo), aiLog = repo.aiLog) }
+    val engine = preparedEngine
+    if (engine == null) { LoadingBox(message = "Preparing the assistant"); return }
+    DisposableEffect(engine) { onDispose { engine.cancel() } }
+    val controller = remember(features.modelEnabled) { CommandController(MunshiCommandRepositoryAdapter(repo), aiLog = repo.aiLog,
+        modelName = if (features.modelEnabled) V4Runtime.MODEL_FILE else "munshiai.gguf") }
 
     var input by rememberSaveable { mutableStateOf("") }
     var includeContext by rememberSaveable { mutableStateOf(false) }
@@ -152,9 +176,17 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
 //        examples = withContext(Dispatchers.IO) { AssistantPromptBuilder.exampleCommands(repo) }
 //    }
     // The prompt preview follows what is typed, using records from the database.
-    LaunchedEffect(input, includeContext) {
+    suspend fun prepareInput(text: String): PreparedPrompt = withContext(Dispatchers.IO) {
+        val base = AssistantPromptBuilder.prepare(repo, text, includeContext && !features.modelEnabled)
+        if (!features.modelEnabled) base else base.copy(
+            modelInput = JSONObject().put("query", text).put("context", repo.experimental.sessionContext()).toString()
+                .replace("<", "\\u003c").replace(">", "\\u003e"),
+            contextSentToModel = true,
+        )
+    }
+    LaunchedEffect(input, includeContext, features.modelEnabled) {
         prepared = if (input.isBlank()) null else withContext(Dispatchers.IO) {
-            AssistantPromptBuilder.prepare(repo, input, includeContext)
+            prepareInput(input)
         }
     }
 
@@ -174,13 +206,31 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
         }
     }
 
+    suspend fun finishV4(rawInput: String, slm: SlmResult, result: CommandControllerResult, intents: String? = null) {
+        withContext(Dispatchers.IO) {
+            repo.aiLog.record(AiLogEntry(rawCommand = rawInput,
+                status = if (result is CommandControllerResult.Success) AiLogStatus.SUCCESS else AiLogStatus.VALIDATION_FAILED,
+                modelName = V4Runtime.MODEL_FILE, modelOutput = slm.text, parsedIntent = intents,
+                errorMessage = when (result) { is CommandControllerResult.Information -> result.lines.joinToString("; "); is CommandControllerResult.Failure -> result.message; else -> null },
+                inferenceLatencyMs = slm.inferenceMs, totalLatencyMs = slm.inferenceMs))
+        }
+        state = AiState.Finished(rawInput, result, slm.text, slm.inferenceMs); historyKey++
+    }
+
+    suspend fun commitV4(token: String): CommandControllerResult = withContext(Dispatchers.IO) {
+        when (val r = repo.experimental.commit(token)) {
+            is RepoResult.Success -> CommandControllerResult.Success(listOf(CommandExecution("v4", r.data)))
+            is RepoResult.Failure -> CommandControllerResult.Information("Nothing changed", listOf(r.message))
+        }
+    }
+
     fun analyze() {
         val text = input.trim()
         if (text.isEmpty()) return
         scope.launch {
             isStopping = false
             state = AiState.Working("Reading your shop records")
-            val ready = withContext(Dispatchers.IO) { AssistantPromptBuilder.prepare(repo, text, includeContext) }
+            val ready = prepareInput(text)
             prepared = ready
             state = AiState.Working("Running the on-device model")
             val outcome = withContext(Dispatchers.IO) { engine.generate(ready.modelInput) }
@@ -198,6 +248,27 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
             }
             if (slm.finishReason == FinishReason.GRAMMAR_REJECTED) {
                 logAndFinish(text, outcome)
+                return@launch
+            }
+            if (features.modelEnabled) {
+                if (slm.finishReason != FinishReason.END_OF_TEXT) {
+                    finishV4(text, slm, CommandControllerResult.Information("Nothing changed", listOf("The answer did not finish. Shorten the request and try again.")))
+                    return@launch
+                }
+                val result = try { withContext(Dispatchers.IO) { repo.experimental.prepare(slm.text, v4Contract) } }
+                catch (e: Exception) {
+                    finishV4(text, slm, CommandControllerResult.Information("Nothing changed", listOf(e.message ?: "The model's plan could not be validated.")))
+                    return@launch
+                }
+                when (result) {
+                    is ExperimentalPreparation.Information -> finishV4(text, slm, CommandControllerResult.Information(result.title, result.lines))
+                    is ExperimentalPreparation.Ready -> {
+                        val preview = result.preview
+                        if (preview.readOnly) finishV4(text, slm, commitV4(preview.token), preview.intents)
+                        else state = AiState.Preview(text, outcome, slm.text, preview.intents,
+                            preview.lines.mapIndexed { index, line -> PreviewItem("Review ${index + 1}", listOf("Details" to line), "Ready", ChipKind.SUCCESS) }, preview.token)
+                    }
+                }
                 return@launch
             }
             when (val validation = CommandValidator.validate(slm.text)) {
@@ -284,7 +355,7 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
                             Text(if (state is AiState.Working) "Working..." else "Send")
                         }
                         OutlinedButton(
-                            onClick = { input = ""; state = AiState.Idle },
+                            onClick = { input = ""; state = AiState.Idle; repo.experimental.clearDraft() },
                             enabled = (input.isNotEmpty() || state !is AiState.Idle) && state !is AiState.Working,
                         ) { Text("Clear") }
                     }
@@ -304,6 +375,12 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
                     onConfirm = {
                         scope.launch {
                             state = AiState.Working("Saving")
+                            val token = current.experimentalToken
+                            if (token != null) {
+                                val slm = (current.outcome as SlmOutcome.Success).value
+                                finishV4(current.rawInput, slm, commitV4(token), current.intents)
+                                return@launch
+                            }
                             val result = withContext(Dispatchers.IO) { controller.onModelOutput(current.rawInput, current.outcome) }
                             val slm = (current.outcome as? SlmOutcome.Success)?.value
                             state = AiState.Finished(current.rawInput, result, slm?.text, slm?.inferenceMs)
@@ -312,6 +389,7 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
                     },
                     onCancel = {
                         scope.launch {
+                            current.experimentalToken?.let { repo.experimental.discardPreview(it) }
                             state = AiState.Idle
                             historyKey++
                         }
@@ -353,12 +431,12 @@ fun AiCommandScreen(repo: MunshiRepository, nav: AppNavigator) {
                         Column(Modifier.weight(1f)) {
                             Text("Add matching shop records to the prompt", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Experimental. The model was trained on plain commands, so this is off by default.",
+                                if (features.modelEnabled) "The new model uses session context automatically." else "Experimental. The model was trained on plain commands, so this is off by default.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = includeContext, onCheckedChange = { includeContext = it })
+                        Switch(checked = includeContext, onCheckedChange = { includeContext = it }, enabled = !features.modelEnabled)
                     }
                     TextButton(onClick = { showPrompt = !showPrompt }) {
                         Text(if (showPrompt) "Hide prompt preview" else "Show prompt preview")

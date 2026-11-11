@@ -150,11 +150,11 @@ class LedgerRepository internal constructor(
             // ROUND() so a sale whose amountPaid is 1e-14 short of totalAmount is not treated as open.
             val outstandingSales = db.rawQuery(
                 """
-                SELECT id, totalAmount, amountPaid
-                FROM StoreTransaction
+                SELECT id, totalAmount, amountPaid, refundedDebt
+                FROM v_StoreTransaction
                 WHERE customerId = ?
                   AND type = 'SALE'
-                  AND ROUND(totalAmount - amountPaid, 2) > 0
+                  AND ROUND(totalAmount - amountPaid - refundedDebt, 2) > 0
                 ORDER BY timestamp ASC, id ASC
                 """.trimIndent(),
                 listOf(customerId),
@@ -164,7 +164,7 @@ class LedgerRepository internal constructor(
                 if (remaining <= 0.0) break
 
                 val transactionId = sale.long("id")
-                val outstanding = (sale.double("totalAmount") - sale.double("amountPaid")).round2()
+                val outstanding = (sale.double("totalAmount") - sale.double("amountPaid") - sale.double("refundedDebt")).round2()
                 val allocated = minOf(remaining, outstanding).round2()
                 if (allocated <= 0.0) continue
 

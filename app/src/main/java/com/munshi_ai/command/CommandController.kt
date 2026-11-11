@@ -150,6 +150,7 @@ class CommandController(
         }.takeIf { it.isNotEmpty() }
 
         val statusAndError: Pair<AiLogStatus, String?> = when (result) {
+            is CommandControllerResult.Information -> AiLogStatus.VALIDATION_FAILED to result.lines.joinToString("; ")
             is CommandControllerResult.Success -> AiLogStatus.SUCCESS to null
             is CommandControllerResult.NoAction ->
                 AiLogStatus.VALIDATION_FAILED to "The model returned no supported action."

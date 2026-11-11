@@ -84,7 +84,7 @@ class SalesRepository internal constructor(
             clauses += "t.type = ?"
             args += type
         }
-        if (filter.onlyUnpaid) clauses += "t.type = 'SALE' AND t.amountPaid < t.totalAmount"
+        if (filter.onlyUnpaid) clauses += "t.type = 'SALE' AND ROUND(t.totalAmount - t.amountPaid - t.refundedDebt,2) > 0"
 
         val sql = "SELECT t.*, c.name AS customerName FROM v_StoreTransaction t " +
             "LEFT JOIN Customer c ON c.id = t.customerId" +
@@ -108,28 +108,31 @@ class SalesRepository internal constructor(
     private fun processSale(req: SaleRequest, credit: Boolean): RepoResult<SaleOutcome> {
         // ---- 1. validate and resolve everything BEFORE writing anything
         if (req.items.isEmpty()) return fail(RepoError.INVALID_INPUT, "A sale needs at least one item")
-        if (req.discount < 0.0) return fail(RepoError.INVALID_INPUT, "Discount cannot be negative")
+        if (!req.discount.isFinite() || req.discount < 0.0) return fail(RepoError.INVALID_INPUT, "Discount must be finite and nonnegative")
 
         val lines = ArrayList<ResolvedLine>()
         for ((index, item) in req.items.withIndex()) {
-            if (item.quantity <= 0.0) {
+            if (!item.quantity.isFinite() || item.quantity <= 0.0) {
                 return fail(RepoError.INVALID_INPUT, "Item ${index + 1}: quantity must be greater than zero")
             }
             val priceOverride = item.unitPrice
-            if (priceOverride != null && priceOverride < 0.0) {
+            if (priceOverride != null && (!priceOverride.isFinite() || priceOverride < 0.0)) {
                 return fail(RepoError.INVALID_INPUT, "Item ${index + 1}: price cannot be negative")
             }
             val product = when (val r = resolver.resolveProduct(item.product)) {
                 is RepoResult.Success -> r.data
                 is RepoResult.Failure -> return r
             }
-            val unitPrice = (priceOverride ?: product.double("sellingPrice")).round2()
+            val lineOverride = item.lineTotal
+            if (item.unitCost != null && (!item.unitCost.isFinite() || item.unitCost < 0.0)) return fail(RepoError.INVALID_INPUT, "Invalid item cost")
+            if (lineOverride != null && (!lineOverride.isFinite() || lineOverride < 0.0)) return fail(RepoError.INVALID_INPUT, "Invalid line total")
+            val unitPrice = if (lineOverride != null) lineOverride / item.quantity else (priceOverride ?: product.double("sellingPrice")).round2()
             lines += ResolvedLine(
                 productId = product.long("id"),
-                unitCost = product.double("costPrice"),
+                unitCost = item.unitCost ?: product.double("costPrice"),
                 quantity = item.quantity,
                 unitPrice = unitPrice,
-                lineTotal = (item.quantity * unitPrice).round2(),
+                lineTotal = lineOverride?.round2() ?: (item.quantity * unitPrice).round2(),
             )
         }
 

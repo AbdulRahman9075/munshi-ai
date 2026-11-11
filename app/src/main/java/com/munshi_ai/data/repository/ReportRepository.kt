@@ -32,12 +32,10 @@ class ReportRepository internal constructor(
     /** Sales totals between two local dates, inclusive. */
     fun salesSummary(fromDate: String, toDate: String): SalesSummary {
         val totals = db.rawQueryOne(
-            "SELECT COUNT(*) AS n, " +
-                    "COALESCE(ROUND(SUM(totalAmount), 2), 0) AS totalSales, " +
-                    "COALESCE(ROUND(SUM(totalAmount - amountPaid), 2), 0) AS creditGiven, " +
-                    "COALESCE(ROUND(SUM(discount), 2), 0) AS totalDiscount " +
-                    "FROM StoreTransaction " +
-                    "WHERE type = 'SALE' AND date(timestamp, 'localtime') BETWEEN ? AND ?",
+            "SELECT COALESCE(SUM(transactionCount),0) AS n, " +
+                    "COALESCE(ROUND(SUM(totalSales), 2), 0) AS totalSales, " +
+                    "COALESCE(ROUND(SUM(creditGiven), 2), 0) AS creditGiven " +
+                    "FROM v_DailySales WHERE day BETWEEN ? AND ?",
             listOf(fromDate, toDate),
         )
 
@@ -51,16 +49,12 @@ class ReportRepository internal constructor(
         )?.double("cashCollected") ?: 0.0
 
         val gross = db.rawQueryOne(
-            "SELECT COALESCE(ROUND(SUM(CASE " +
-                    "WHEN t.type = 'SALE' THEN i.quantity * (i.unitPrice - i.unitCost) " +
-                    "WHEN t.type = 'RETURN' THEN -i.quantity * (i.unitPrice - i.unitCost) " +
-                    "ELSE 0 END), 2), 0) AS gross " +
-                    "FROM TransactionItem i JOIN StoreTransaction t ON t.id = i.transactionId " +
-                    "WHERE t.type IN ('SALE', 'RETURN') AND date(t.timestamp, 'localtime') BETWEEN ? AND ?",
+            "SELECT COALESCE(ROUND(SUM(profit),2),0) AS gross FROM v_ExperimentalProductEvent " +
+                    "WHERE date(timestamp,'localtime') BETWEEN ? AND ?",
             listOf(fromDate, toDate),
         )?.double("gross") ?: 0.0
 
-        val discount = totals?.double("totalDiscount") ?: 0.0
+        val discount = db.rawQueryOne("SELECT COALESCE(SUM(discount),0) AS d FROM StoreTransaction WHERE type='SALE' AND date(timestamp,'localtime') BETWEEN ? AND ?", listOf(fromDate,toDate))?.double("d") ?: 0.0
 
         return SalesSummary(
             transactionCount = totals?.long("n") ?: 0L,
@@ -68,7 +62,7 @@ class ReportRepository internal constructor(
             cashCollected = cashCollected,
             creditGiven = totals?.double("creditGiven") ?: 0.0,
             totalDiscount = discount,
-            profit = (gross - discount).round2(),
+            profit = gross.round2(),
         )
     }
 
@@ -87,14 +81,9 @@ class ReportRepository internal constructor(
     /** Best sellers by revenue between two local dates. */
     fun topProducts(fromDate: String, toDate: String, limit: Int = 10): List<ProductSalesRow> =
         db.rawQuery(
-            "SELECT i.productId AS productId, p.name AS name, p.unit AS unit, " +
-                    "SUM(CASE WHEN t.type = 'SALE' THEN i.quantity WHEN t.type = 'RETURN' THEN -i.quantity ELSE 0 END) AS unitsSold, " +
-                    "ROUND(SUM(CASE WHEN t.type = 'SALE' THEN i.quantity * i.unitPrice WHEN t.type = 'RETURN' THEN -i.quantity * i.unitPrice ELSE 0 END), 2) AS revenue " +
-                    "FROM TransactionItem i " +
-                    "JOIN StoreTransaction t ON t.id = i.transactionId " +
-                    "JOIN Product p ON p.id = i.productId " +
-                    "WHERE t.type IN ('SALE', 'RETURN') AND date(t.timestamp, 'localtime') BETWEEN ? AND ? " +
-                    "GROUP BY i.productId ORDER BY revenue DESC LIMIT ${limit.coerceIn(1, 1000)}",
+            "SELECT e.productId, p.name, p.unit, SUM(e.units) AS unitsSold,ROUND(SUM(e.revenue),2) AS revenue " +
+                    "FROM v_ExperimentalProductEvent e JOIN Product p ON p.id=e.productId " +
+                    "WHERE date(e.timestamp,'localtime') BETWEEN ? AND ? GROUP BY e.productId ORDER BY revenue DESC LIMIT ${limit.coerceIn(1, 1000)}",
             listOf(fromDate, toDate),
         ).map {
             ProductSalesRow(

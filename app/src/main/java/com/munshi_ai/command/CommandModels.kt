@@ -70,6 +70,8 @@ data class CommandExecution(
 
 sealed class CommandControllerResult {
 
+    data class Information(val title: String, val lines: List<String>) : CommandControllerResult()
+
     /** Every command in the model's output ran. */
     data class Success(val executions: List<CommandExecution>) : CommandControllerResult()
 

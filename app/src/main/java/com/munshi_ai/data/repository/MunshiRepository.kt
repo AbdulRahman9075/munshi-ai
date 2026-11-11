@@ -38,6 +38,7 @@ class MunshiRepository(db: MunshiDatabase) {
     val reports = ReportRepository(db, ledger)
     val aiLog = AiLogRepository(db)
     val summaries = SummaryRepository(db)
+    val experimental = com.munshi_ai.experimental.ExperimentalRepository(db, this)
 
     companion object {
         @Volatile private var instance: MunshiRepository? = null

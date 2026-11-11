@@ -90,7 +90,7 @@ internal fun Row.toTransactionHeader(): TransactionHeader {
         discount = double("discount"),
         totalAmount = total,
         amountPaid = paid,
-        balanceDue = (total - paid).round2().coerceAtLeast(0.0),
+        balanceDue = (total - paid - ((this["refundedDebt"] as? Number)?.toDouble() ?: 0.0)).round2().coerceAtLeast(0.0),
         paymentStatus = string("paymentStatus"),
         source = string("source"),
         notes = stringOrNull("notes"),

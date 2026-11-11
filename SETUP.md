@@ -11,22 +11,32 @@ Install the Android SDK, NDK (Side by side), and CMake 3.22.1 through Android
 Studio's SDK Manager. The desktop inference benchmark does not require the SDK;
 see [tools/latency/README.md](tools/latency/README.md).
 
-The app looks for `munshiai.gguf` in its own storage or in `assets/slm`. In this
-workspace the supplied model is already linked at the expected asset path. If
-the asset is missing in another checkout, run from `munshi-ai`:
+The standard assistant looks for `munshiai.gguf` in its own storage or in
+`app/src/main/assets/slm`. Experimental v4 uses the separate filename
+`munshiai-v4-d828c374.gguf`. Both files are ignored by Git: a fresh checkout
+requires independently supplied model files before packaging for offline use.
+In this workspace both verified models are already supplied. For v4, copy the
+Desktop export into the asset directory before building:
 
 ```powershell
-if (-not (Test-Path 'app/src/main/assets/slm/munshiai.gguf')) {
-    Copy-Item -LiteralPath '../model 4 bit quantized/qwen_student_101-q4_k_m.gguf' -Destination 'app/src/main/assets/slm/munshiai.gguf'
-}
+Copy-Item -LiteralPath "$env:USERPROFILE/Desktop/MunshiAI-v4-student1-Q4_K_M.gguf" -Destination 'app/src/main/assets/slm/munshiai-v4-d828c374.gguf'
 ```
 
-The GGUF is ignored by Git. Bundling it adds approximately 529 MB to the app
-package; on first load the app copies it into app storage for inference. An
-alternative is to place the same file, named `munshiai.gguf`, in the app's
-external `files/slm` folder after installation.
+The v4 model SHA-256 must be
+`d828c374b3bcc261ee5f8d61607646b2fec719d4a2407c68f1ef3c7c33f66772`.
+Supply the standard model separately under `munshiai.gguf`; do not rename the
+v4 model to that filename because the two assistants use different contracts.
+The standard legacy checkpoint in this workspace required full GGUF
+reconversion with `--no-mtp`; its original export had inconsistent layer
+metadata. See `context.md` for provenance and verification.
 
-The existing workspace asset is a hard link to the supplied model, so it does
-not create a second local data copy. Writing to either path changes the same
-file; make an independent copy before modifying model bytes.
+Each model adds approximately 529 MB to the package and is copied to app
+storage on first use. Alternatively, put the correctly named model in the
+app's external `files/slm` folder after installation. Never edit a model
+through a hard link to its original export.
+
+All new capabilities default off. Select **Settings → Experimental → New v4
+model**, enable the desired capabilities, and **Save changes**. Turning off
+the master switch selects the standard assistant. Existing preview and
+confirmation controls still apply to writes.
 
