@@ -25,6 +25,15 @@ set(LLAMA_CURL             OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP            OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE         OFF CACHE BOOL "" FORCE)
 
+# Cross-compiled Android binaries must not inherit the build PC's CPU features.
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+if (ANDROID_ABI STREQUAL "x86_64")
+    # The emulator may expose fewer SIMD extensions than the host CPU.
+    foreach(feature AVX AVX2 AVX_VNNI AVX512 AVX512_VBMI AVX512_VNNI AVX512_BF16 FMA F16C BMI2)
+        set(GGML_${feature} OFF CACHE BOOL "" FORCE)
+    endforeach()
+endif()
+
 # Faster on phones with dot-product support (most 2019+ chips). Older phones will crash with SIGILL,
 # so it is left off by default. To try it: set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod" CACHE STRING "" FORCE)
 

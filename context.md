@@ -1,5 +1,13 @@
 # v4 experimental model integration
 
+## Emulator crash fix (11 November 2026)
+
+- An emulator became available after the initial branch push. Its crash buffer showed repeated SIGILL in `ggml_cpu_init` during `llama_backend_init`: the x86-64 Android 17 emulator was translating the APK's ARM64-only native library. This was a native startup failure before inference.
+- Read the complete app CMake configuration, native bridge declarations, engine and Gradle configuration before editing. Added `x86_64` alongside `arm64-v8a`; disabled build-host CPU tuning (`GGML_NATIVE`) and optional AVX/FMA/F16C/BMI2 extensions for the emulator target. ARM64 support remains bundled.
+- Build and lint passed with no new tests: `assembleDebug lintDebug`, process-local IPv4 JVM option. Updated APK installed with `adb install -r`, preserving existing app data.
+- Opened the AI page on emulator-5554: **Assistant ready** displayed with v4 enabled, the app process remained alive, and captured AndroidRuntime/libc logs contained no new crash. No query was submitted and no sale/payment was executed. This verifies startup, not inference accuracy or real-phone performance. Earlier no-device limitations below describe the initial validation only and are superseded for emulator startup by this check.
+- Updated APK size, native ABIs and device verification are recorded in `v4-verification.json`. Fix stays on `feature/experimental-v4-model`; no merge.
+
 ## Request and read pass
 
 User requested adapting this Android POS to the new model, retaining the existing GUI except for an Experimental tab in Settings, and documenting changes here. Before edits, read the complete files being changed and their direct dependencies: SettingsScreen/SettingsRepository, AiCommandScreen/AI formatter, CommandController/models/validator/adapter, AssistantPromptBuilder, SlmConfig/SlmEngine/PromptBuilder/ModelStore/native bridge, repository sale/payment/product/inventory models and implementations, database wrapper/helper/schema/triggers/views, navigation and Gradle/native build configuration. Inventoried 119 first-party text files (15,801 lines); unrelated analytics/screens are not represented as semantically reviewed line by line. Initial working tree was clean. No app build/run was performed before this read-and-design pass.

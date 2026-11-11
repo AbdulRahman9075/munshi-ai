@@ -21,7 +21,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters += listOf("arm64-v8a")          // real phones. Add "x86_64" to also run on an emulator (much slower)
+            abiFilters += listOf("arm64-v8a", "x86_64") // Phones and native Android emulators.
         }
         externalNativeBuild {
             cmake {

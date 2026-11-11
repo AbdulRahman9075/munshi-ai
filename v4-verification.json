@@ -32,10 +32,10 @@
     }
   ],
   "apk": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\app\\build\\outputs\\apk\\debug\\app-debug.apk",
-  "apk_bytes": 1084899863,
+  "apk_bytes": 1091189315,
   "bundled_v4_model_sha256": "d828c374b3bcc261ee5f8d61607646b2fec719d4a2407c68f1ef3c7c33f66772",
   "native_arm64_library_present": true,
-  "device_install": "not performed; adb reports no devices",
+  "device_install": "Updated APK installed successfully on emulator-5554 with adb install -r, preserving app data.",
   "bundled_models": {
     "munshiai.gguf": {
       "bytes": 529296928,
@@ -51,13 +51,25 @@
   "latest_checks_scope": "Code lint/build and artifact integrity only; no new tests or model inference after the latest user instruction.",
   "tests_provenance": "Existing results from before the latest instruction; no additional tests created.",
   "latest_code_check": {
-    "command": "JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true; gradlew.bat --no-daemon :app:lintDebug :app:assembleDebug --console=plain",
+    "command": "JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true; gradlew.bat --no-daemon :app:assembleDebug :app:lintDebug --console=plain",
     "result": "BUILD SUCCESSFUL",
     "lint_results_by_level": {
-      "warning": 26
+      "warning": 25
     },
     "lint_report": "app/build/reports/lint-results-debug.sarif",
     "model_inference_run": false,
     "additional_tests_created": false
+  },
+  "native_abis": [
+    "arm64-v8a",
+    "x86_64"
+  ],
+  "emulator_verification": {
+    "abi": "x86_64",
+    "android": "17",
+    "result": "AI assistant page opened; Assistant ready displayed with experimental v4 enabled; process 7611 remained alive; captured AndroidRuntime/libc logs contained no new crash.",
+    "inference_query_submitted": false,
+    "root_cause": "SIGILL in ggml_cpu_init while translating ARM64-only native library on x86_64 emulator.",
+    "fix": "Package native x86_64 alongside ARM64; disable build-host native CPU tuning and optional x86 SIMD extensions."
   }
 }
