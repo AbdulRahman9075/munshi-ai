@@ -10,6 +10,9 @@ object V4Runtime {
     fun config(context: Context) = SlmConfig(
         modelFileName = MODEL_FILE,
         contextSize = 6144,
+        // Finer invariant-prefix boundaries reduce the uncached suffix per request.
+        // This changes processing chunks, not the context or answer limits.
+        batchSize = 64,
         maxNewTokens = 3072,
         systemPrompt = context.assets.open("slm/v4_system_prompt.txt").bufferedReader().use { it.readText().trim() },
         promptTemplate = PROMPT_TEMPLATE,

@@ -500,6 +500,8 @@ jbyteArray native_generate(JNIEnv * env, jobject, jlong handle, jbyteArray jprom
     const auto t3 = std::chrono::steady_clock::now();
     stats[1] = n_gen;
     stats[3] = std::chrono::duration_cast<std::chrono::milliseconds>(t3 - t2).count();
+    LOGI("request timings: prompt_tokens=%d cached_tokens=%lld prompt_ms=%lld output_tokens=%d generation_ms=%lld finish=%d",
+         n_prompt, (long long) stats[5], (long long) stats[2], n_gen, (long long) stats[3], status);
 
     finish(status);
     if (status < 0) return nullptr;

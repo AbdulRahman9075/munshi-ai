@@ -1,0 +1,112 @@
+{
+  "objective": "5x faster neural inference, older-query compatibility, aim for 100% semantic accuracy",
+  "status": "in_progress_targets_not_met",
+  "date": "2026-11-12",
+  "scope": "Local Q4_K_M models; desktop CPU prompt experiments and Android x86_64 emulator. No transaction confirmations.",
+  "artifacts": {
+    "results.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\results.json",
+      "sha256": "342492f7f804ff1c04e6da98bbeb92b218416ec13424751aae85487d9d42e0f5"
+    },
+    "corpus-comparison.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\corpus-comparison.json",
+      "sha256": "a4ce9adc8ccddfe0ed8c59fc88c5bb409d3315d269f8d7faa6ca79e03c80c83d"
+    },
+    "legacy-comparison.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\legacy-comparison.json",
+      "sha256": "a0318a546956a8ae92d9f978f0949933eea8f85e9e8efbf583ebde7406d3acad"
+    },
+    "lexicon-comparison.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\lexicon-comparison.json",
+      "sha256": "4118fc10bbb43eb68fcd925cbe5912442fcdf44dfca211694272146f5b9f2ff0"
+    },
+    "cache-benchmark.jsonl": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\cache-benchmark.jsonl",
+      "sha256": "48ca3bd1105d3ff564cd579c32eec75c78d294d3dca77f74571d1f78327ca59c"
+    },
+    "emulator-baseline.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\emulator-baseline.json",
+      "sha256": "d89c5a9c8815adc9b34fde61eed207f973189bbd58acd47d75c1d6ab8697b1e4"
+    },
+    "emulator-sse42.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\emulator-sse42.json",
+      "sha256": "0078ea1ab5b01595ee7e844119e3f4949551bfcb1f5fab6ee860a8ff6433cc2b"
+    },
+    "emulator-batch64.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\emulator-batch64.json",
+      "sha256": "e164156ff23e5c4b81740ff60ac394a6c8e3c2a2b7dbd3421db377998d27051b"
+    },
+    "quant-probe-results.log": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\quant-probe-results.log",
+      "sha256": "99bd660c94d64867c4716d1191d5c4e32cedf348bc5b6d9bfebd731e463b3be7"
+    },
+    "emulator-sse-kernels.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\emulator-sse-kernels.json",
+      "sha256": "83b8bc9562e4be3c63255fc4f0534827c9a623c0530fdd50fc211545d02c5476"
+    },
+    "android-quant-probe-results.log": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\android-quant-probe-results.log",
+      "sha256": "99bd660c94d64867c4716d1191d5c4e32cedf348bc5b6d9bfebd731e463b3be7"
+    }
+  },
+  "accuracy": {
+    "baseline": {
+      "records": 38,
+      "exact_matches": 29,
+      "schema_failures": 1
+    },
+    "calibrated": {
+      "records": 38,
+      "exact_matches": 29,
+      "schema_failures": 2
+    },
+    "limitations": "Synthetic 38-case development corpus, not independent human gold; grammar/schema correctness alone does not prove semantics. Prompt calibration candidates were not deployed because of regressions."
+  },
+  "older_query_records": 26,
+  "kernel_arithmetic": {
+    "comparisons": 10000,
+    "failed": 0,
+    "seed": 20261111,
+    "scope": "10,000 host and 10,000 actual Android x86_64 comparisons, zero bit differences. Still not proof of end-to-end model answer parity.",
+    "android_comparisons": 10000,
+    "android_failed": 0
+  },
+  "speed": {
+    "baseline_ms": {
+      "sale": 33892,
+      "balance": 21687
+    },
+    "batch64_ms": {
+      "sale": [
+        23520,
+        23127
+      ],
+      "balance": [
+        11638,
+        11205
+      ]
+    },
+    "limitations": "Warm inference only; early baseline has one observation per query. No 5x claim. Kernel emulator check pending; no real ARM64 phone timings. Latest kernel timings use restarted app sessions with different session IDs; the sale response changed and remained incorrect. A fixed-input paired run is required.",
+    "sse_kernel_batch64_ms": {
+      "sale": [
+        9971,
+        10449
+      ],
+      "balance": [
+        5845,
+        5746
+      ]
+    }
+  },
+  "rejected_changes": [
+    "Global few-shot prompt introduced a refund quantity/unit regression.",
+    "RAM prefix snapshot had identical answers on 32 requests but 7% slower aggregate request time and retained approximately 39 MB. Reverted.",
+    "Quantity normalization/facts could invent cash modes and were not deployed."
+  ],
+  "remaining": [
+    "Run fixed-context baseline/candidate Android comparison and larger semantic corpus; Android kernel arithmetic check passed.",
+    "Use comparable paired runs before any 5x speed claim.",
+    "Resolve quantity, payment, multi-action and older-query semantic failures without regressing refunds or other tools.",
+    "Retain full context/output/action limits and separate branch; build/lint, update documentation and push validated changes without merge."
+  ]
+}
