@@ -108,7 +108,8 @@
     "Inspect the live full-corpus job, compare per-record outputs, timing and semantic failures; do not restart on observation timeout.",
     "Use comparable paired runs before any 5x speed claim.",
     "Resolve quantity, payment, multi-action and older-query semantic failures without regressing refunds or other tools.",
-    "Retain full context/output/action limits and separate branch; build/lint, update documentation and push validated changes without merge."
+    "Retain full context/output/action limits and separate branch; build/lint, update documentation and push validated changes without merge.",
+    "Prepare isolated corrective training coverage for demonstrated semantic failures after the controlled benchmark; preserve old data/model and use separate validation. Prompt-only trials have not established a safe improvement."
   ],
   "fixed_input_smoke": {
     "scope": "Fixed-payload Android JNI smoke comparison; 4 synthetic inputs, one run per configuration. Warm request latency excludes model/prefix preparation.",
@@ -365,7 +366,11 @@
     "rows": 24,
     "seed": 20261112,
     "scope": "8 held-out rows per undo_missing_context/undo_stale/undo_eligible family. Exploratory HF prompt only; no training, no production prompt update.",
-    "result": "pending"
+    "result": "rejected",
+    "baseline_exact": 1,
+    "candidate_exact": 0,
+    "denominator": 24,
+    "reason": "No improvement; fabricated historical receipt IDs and invalid undo arguments remained. Not deployed."
   },
   "existing_full_hf_evaluation": {
     "test_templates": {
