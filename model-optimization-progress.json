@@ -357,5 +357,24 @@
     "scope": "38 v4 examples + all 26 older inputs, stock kernels, fixed payloads, baseline512 then candidate64, full 6144 context and 3072 answer budget. Temporary benchmark-only emulator affinity controlled and restored by driver.",
     "tool_session_id": 18266,
     "status": "running_not_a_result"
+  },
+  "undo_prompt_experiment": {
+    "state_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\undo-prompt-job.json",
+    "tool_session_id": 19487,
+    "pid": 23152,
+    "rows": 24,
+    "seed": 20261112,
+    "scope": "8 held-out rows per undo_missing_context/undo_stale/undo_eligible family. Exploratory HF prompt only; no training, no production prompt update.",
+    "result": "pending"
+  },
+  "existing_full_hf_evaluation": {
+    "test_templates": {
+      "rows": 6182,
+      "exact": 5336,
+      "false_previews": 208,
+      "nonpreview_targets": 2604
+    },
+    "test_iid_exact_pct": 99.73094170403587,
+    "limitation": "Synthetic evaluation targets; not independent natural-shop gold."
   }
 }
