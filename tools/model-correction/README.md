@@ -91,9 +91,10 @@ then verify the completed merged model's frozen identity before loading CUDA:
 ```powershell
 python tools/model-correction/evaluate_candidate.py `
   --engine build/model-correction/engine-corrective-20261112-r2 `
-  --output build/manual-model-checks/corrective-hf-evaluation `
+  --output build/manual-model-checks/corrective-hf-evaluation-r2 `
   --wait-pid 21660 `
-  --legacy-gold build/manual-model-checks/fixed-android/legacy-v4-gold.jsonl
+  --legacy-gold build/manual-model-checks/fixed-android/legacy-v4-gold.jsonl `
+  --context-gold build/manual-model-checks/fixed-android/context-diagnostics.jsonl
 ```
 
 Replace the PID with the real live trainer's PID; omit `--wait-pid` when training
@@ -102,7 +103,7 @@ and family metadata, not the obsolete array labels. The evaluator freezes that
 reference, preserves the full 3072-token generation budget and 6144-token context,
 requires EOS, and checkpoints every two predictions. It evaluates all four frozen
 test splits plus every added validation example, and the legacy reference when
-provided (10,332 records for this candidate). It reports exact matches, validity,
+provided (10,332 records before the optional context diagnostics). It reports exact matches, validity,
 false previews, per-tool/family errors and unfinished responses. Resuming in the
 same output directory requires unchanged evaluator/model/runtime/input hashes.
 It never installs or promotes a model. Run it through a persistent terminal or
@@ -113,3 +114,15 @@ build output. Their original Q4 baseline scores 10/26 exact and 23/26 valid usin
 the full contract validator. Three query strings also appear in candidate training
 (fraction, dozen, English report), so this is a compatibility regression set,
 not an untouched accuracy estimate. Independent natural-query gold remains needed.
+
+The optional context reference adds 263 diagnostics over 66 known queries,
+including the user's original completed-sale query and its explicit-cash variant.
+Each query is exercised with empty, current-unavailable, current-available and
+stale session contexts; one duplicate effective input is omitted. Only explicit
+undo requests change their expected outcome with availability. Other operations
+must preserve their own stated facts. The new total is 10,595 evaluation records.
+These intentionally related queries measure context sensitivity; their aggregate
+score is not an independent accuracy estimate. This reference was added after an
+interim checkpoint produced a correct completed-sale draft for empty context but
+invented mixed payment amounts when undo_available=false was supplied. It does
+not alter any frozen training or original evaluation split.

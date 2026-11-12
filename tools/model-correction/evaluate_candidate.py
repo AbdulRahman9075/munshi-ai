@@ -86,6 +86,7 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--wait-pid", type=int)
     ap.add_argument("--legacy-gold", type=Path)
+    ap.add_argument("--context-gold", type=Path)
     args = ap.parse_args()
     engine, out = args.engine.resolve(), args.output.resolve()
     if out.is_relative_to(engine) or engine.is_relative_to(out):
@@ -103,17 +104,19 @@ def main():
                                    "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **extra})
         try:
             request = {"engine": str(engine), "evaluator_sha256": sha(Path(__file__)),
-                       "legacy_sha256": sha(args.legacy_gold) if args.legacy_gold else None}
+                       "legacy_sha256": sha(args.legacy_gold) if args.legacy_gold else None,
+                       "context_sha256": sha(args.context_gold) if args.context_gold else None}
             request_path = out / "request.json"
             if request_path.exists() and json.loads(request_path.read_text()) != request:
                 raise ValueError("Queued evaluation inputs/code changed; choose a new output directory")
             save(request_path, request)
-            if args.legacy_gold:
-                frozen_legacy = out / "legacy-gold.jsonl"
-                if frozen_legacy.exists() and sha(frozen_legacy) != request["legacy_sha256"]:
-                    raise ValueError("Frozen legacy reference changed")
-                if not frozen_legacy.exists():
-                    frozen_legacy.write_bytes(args.legacy_gold.read_bytes())
+            for label, reference in [("legacy", args.legacy_gold), ("context", args.context_gold)]:
+                if reference:
+                    frozen = out / (label + "-gold.jsonl")
+                    if not frozen.exists():
+                        frozen.write_bytes(reference.read_bytes())
+                    if sha(frozen) != request[label + "_sha256"]:
+                        raise ValueError("Frozen reference changed: " + label)
             if args.wait_pid:
                 wait_for_trainer(args.wait_pid, status)
             if sha(Path(__file__)) != request["evaluator_sha256"]:
@@ -124,7 +127,7 @@ def main():
             os.environ["TRANSFORMERS_OFFLINE"] = "1"
             from pipeline import Paths, RUN, check_manifest
             from common import fingerprint, read_jsonl
-            from contract import parse
+            from contract import parse, validate
             from formatting import prompt
             from evaluate import metrics
             paths = Paths(RUN)
@@ -139,9 +142,14 @@ def main():
             sets["corrective_validation"] = [r for r in read_jsonl(paths.data / "validation.jsonl")
                                               if r["id"].startswith("corrective/")]
             if args.legacy_gold:
-                sets["legacy_v4"] = read_jsonl(frozen_legacy)
-            order = ["test_challenge", "legacy_v4", "corrective_validation", "test_ood", "test_templates", "test_iid"]
+                sets["legacy_v4"] = read_jsonl(out / "legacy-gold.jsonl")
+            if args.context_gold:
+                sets["context_diagnostics"] = read_jsonl(out / "context-gold.jsonl")
+            order = ["test_challenge", "legacy_v4", "context_diagnostics", "corrective_validation", "test_ood", "test_templates", "test_iid"]
             sets = {name: sets[name] for name in order if name in sets}
+            for rows in sets.values():
+                for row in rows:
+                    validate(row["output"])
             inputs = {name: hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True,
                        separators=(",", ":")).encode()).hexdigest() for name, rows in sets.items()}
             weights = sorted(model.glob("*.safetensors"))
@@ -185,6 +193,10 @@ def main():
                     predictions.extend(saved)
                     status("evaluating", split=name, rows_done=len(predictions), rows_total=len(rows), completed=summaries)
                 result = metrics(rows, predictions)
+                for counts in [result["counts"], *result["by_tool"].values(), *result["by_family"].values()]:
+                    for key, value in counts.items():
+                        if isinstance(value, bool):
+                            counts[key] = int(value)
                 result["unfinished"] = sum(not p["finished_eos"] for p in predictions)
                 result["backend"] = "unconstrained_hf"
                 save(out / (name + "_metrics.json"), result)

@@ -81,12 +81,28 @@
       "sha256": "bcdeee84d763fdb2aa7f185262517b1d40dafb04fa121db50d226e8d70ea922c"
     },
     "request.json": {
-      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\corrective-hf-evaluation\\request.json",
-      "sha256": "61eaa011380a28cb611844c52de7ddce1a55e89c672499caeef7c997bbce02bb"
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\corrective-hf-evaluation-r2\\request.json",
+      "sha256": "39f2f498fd7fab97c0287c201b1e225ce709c10d018af51c24b2c9bf1c7942de"
     },
     "evaluate_candidate.py": {
       "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\tools\\model-correction\\evaluate_candidate.py",
-      "sha256": "618f36f56acd520c9c9dae1423203548d1a534e8d78a03f719bd6c25311fa266"
+      "sha256": "6c01bf5b5ab7e1f82f6ede9573e3e94d92a77bf62154ff35df97aaca6c2a1313"
+    },
+    "semantic-smoke-summary.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\checkpoint-preview-20261112-step300\\semantic-smoke-summary.json",
+      "sha256": "e104a7b4e3736033594c1cea828e246e20f1e6b09312d370a4da40592edfe077"
+    },
+    "context-diagnostics.jsonl": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\context-diagnostics.jsonl",
+      "sha256": "554341fc38766a955672fb020d6e054c3eeae0c3d8bcbb55edfc276ef47150c8"
+    },
+    "context-diagnostics-manifest.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\context-diagnostics-manifest.json",
+      "sha256": "b43512797202ee32db6ceb798eabc46e6673d1fc5860d9dedb00a0772a4e8841"
+    },
+    "combined-baseline-errors.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\combined-baseline-errors.json",
+      "sha256": "3134bacee45c6e1ceefa0129158e135e2ce679216298c0cbc5c35a59c4150c42"
     }
   },
   "accuracy": {
@@ -574,7 +590,7 @@
     },
     "production_model_replaced": false,
     "production_prompt_replaced": false,
-    "last_logged_progress": "epoch 1 step 170/4044 loss 0.0001 lr 2.54e-05 4,444 tok/s peak 10.0GB eta 253.3min"
+    "last_logged_progress": "epoch 1 step 610/4044 loss 0.0007 lr 2.92e-05 4,883 tok/s peak 10.0GB eta 204.3min"
   },
   "q8_precision_trial": {
     "records": 64,
@@ -607,13 +623,13 @@
   "queued_evaluation": {
     "state_at_check": {
       "state": "waiting_for_training",
-      "pid": 11204,
-      "updated_at": "2026-11-12T11:43:13+0500",
+      "pid": 17940,
+      "updated_at": "2026-11-12T12:08:42+0500",
       "training_pid": 21660,
       "process_handle_acquired": true
     },
-    "path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\corrective-hf-evaluation",
-    "records_planned": 10332,
+    "path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\corrective-hf-evaluation-r2",
+    "records_planned": 10595,
     "max_new_tokens": 3072,
     "context_limit": 6144,
     "split_counts": {
@@ -622,8 +638,474 @@
       "corrective_validation": 1808,
       "test_ood": 1163,
       "test_templates": 6182,
-      "test_iid": 1115
+      "test_iid": 1115,
+      "context_diagnostics": 263
     },
-    "scope": "Full frozen test splits + all supplementary validation + agent-reviewed legacy compatibility reference; not independent natural-shop accuracy. No model promotion."
+    "scope": "Full frozen test splits + all supplementary validation + agent-reviewed legacy compatibility reference; not independent natural-shop accuracy. No model promotion.",
+    "superseded_worker": {
+      "pid": 11204,
+      "reason": "Added actual user queries and context diagnostics before evaluation starts; old worker was explicitly identified and stopped, not restarted on an observation timeout."
+    }
+  },
+  "interim_checkpoint_smoke": {
+    "scope": "11 intentionally difficult diagnostic inputs on desktop CPU, original Q4 vs interim checkpoint300 CPU-merged Q4 and candidate prompt. Not final/independent accuracy or speed evidence.",
+    "records_per_profile": 11,
+    "original_exact": 1,
+    "checkpoint300_exact": 5,
+    "original_invalid": 3,
+    "checkpoint300_invalid": 0,
+    "improved_ids": [
+      "legacy/sale_fraction",
+      "legacy/sale_dozen",
+      "manual/empty-context",
+      "manual/cash-basket"
+    ],
+    "regressed_ids": [],
+    "still_wrong_ids": [
+      "legacy/stock_roman",
+      "legacy/balance_roman",
+      "legacy/payment_en",
+      "legacy/multi_reference",
+      "manual/completed-basket",
+      "manual/availability-only"
+    ],
+    "context_probe": {
+      "manual/completed-basket": {
+        "schema_version": "4.0",
+        "status": "clarify",
+        "calls": [],
+        "draft_calls": [
+          {
+            "name": "make_sale",
+            "arguments": {
+              "items": [
+                {
+                  "product": "andey",
+                  "quantity": 2,
+                  "unit": "darjan"
+                },
+                {
+                  "product": "cheeni",
+                  "quantity": 2,
+                  "unit": "kilo"
+                }
+              ],
+              "payment": {
+                "mode": "mixed",
+                "paid_amount": 2,
+                "credit_amount": 2
+              }
+            }
+          }
+        ],
+        "issues": [
+          {
+            "call_index": 0,
+            "path": "/arguments/items/0/quantity",
+            "reason": "ambiguous"
+          },
+          {
+            "call_index": 0,
+            "path": "/arguments/items/0/unit",
+            "reason": "ambiguous"
+          },
+          {
+            "call_index": 0,
+            "path": "/arguments/payment/mode",
+            "reason": "ambiguous"
+          }
+        ],
+        "reason": "needs_clarification"
+      },
+      "manual/empty-context": {
+        "schema_version": "4.0",
+        "status": "clarify",
+        "calls": [],
+        "draft_calls": [
+          {
+            "name": "make_sale",
+            "arguments": {
+              "items": [
+                {
+                  "product": "andey",
+                  "quantity": 2,
+                  "unit": "darjan"
+                },
+                {
+                  "product": "cheeni",
+                  "quantity": 2,
+                  "unit": "kilo"
+                }
+              ]
+            }
+          }
+        ],
+        "issues": [
+          {
+            "call_index": 0,
+            "path": "/arguments/payment/mode",
+            "reason": "missing"
+          },
+          {
+            "call_index": 0,
+            "path": "/arguments",
+            "reason": "confirmation_required"
+          }
+        ],
+        "reason": "needs_clarification"
+      },
+      "manual/availability-only": {
+        "schema_version": "4.0",
+        "status": "clarify",
+        "calls": [],
+        "draft_calls": [
+          {
+            "name": "make_sale",
+            "arguments": {
+              "items": [
+                {
+                  "product": "andey",
+                  "quantity": 2,
+                  "unit": "darjan"
+                },
+                {
+                  "product": "cheeni",
+                  "quantity": 2,
+                  "unit": "kilo"
+                }
+              ],
+              "payment": {
+                "mode": "mixed",
+                "paid_amount": 2,
+                "credit_amount": 2
+              }
+            }
+          }
+        ],
+        "issues": [
+          {
+            "call_index": 0,
+            "path": "/arguments/items/0/quantity",
+            "reason": "ambiguous"
+          },
+          {
+            "call_index": 0,
+            "path": "/arguments/items/0/unit",
+            "reason": "ambiguous"
+          },
+          {
+            "call_index": 0,
+            "path": "/arguments/payment/mode",
+            "reason": "ambiguous"
+          }
+        ],
+        "reason": "needs_clarification"
+      },
+      "manual/cash-basket": {
+        "schema_version": "4.0",
+        "status": "preview",
+        "calls": [
+          {
+            "name": "make_sale",
+            "arguments": {
+              "items": [
+                {
+                  "product": "andey",
+                  "quantity": 2,
+                  "unit": "darjan"
+                },
+                {
+                  "product": "cheeni",
+                  "quantity": 2,
+                  "unit": "kilo"
+                }
+              ],
+              "payment": {
+                "mode": "cash"
+              }
+            }
+          }
+        ],
+        "draft_calls": [],
+        "issues": [],
+        "reason": "none"
+      }
+    },
+    "model_sha256": {
+      "original": "d828c374b3bcc261ee5f8d61607646b2fec719d4a2407c68f1ef3c7c33f66772",
+      "checkpoint300": "a0393ee82e47defa11ecb85e935b1682a301b55182031a8d0557b425ed8a334e"
+    },
+    "limitations": [
+      "Checkpoint300 is only an early point in an ongoing full two-epoch run.",
+      "CPU adapter merge may differ numerically from the eventual GPU merge.",
+      "Cases were selected from known failures; this cannot estimate population accuracy.",
+      "Training ran simultaneously, so no wall-clock inference timings are used.",
+      "No app asset, prompt or original checkpoint was replaced."
+    ]
+  },
+  "combined_baseline_semantics": {
+    "scope": "All 64 fixed native Android development inputs; 38 authoritative synthetic v4 fixtures plus 26 agent-reviewed older queries. Not independent natural-shop gold.",
+    "records_inspected": 64,
+    "preparation_rows_skipped": 1,
+    "unknown_id_rows_skipped": 0,
+    "counts": {
+      "records": 64,
+      "contract_valid": 60,
+      "exact": 40,
+      "incorrect_or_missing_preview": 13,
+      "attempted_false_preview": 1
+    },
+    "by_gold_tool_call_occurrence": {
+      "add_product": {
+        "records": 4,
+        "exact": 3
+      },
+      "add_stock": {
+        "records": 3,
+        "exact": 1
+      },
+      "check_balance": {
+        "records": 6,
+        "exact": 4
+      },
+      "check_stock": {
+        "records": 5,
+        "exact": 3
+      },
+      "exchange_sale": {
+        "records": 1,
+        "exact": 1
+      },
+      "make_sale": {
+        "records": 21,
+        "exact": 9
+      },
+      "quote_sale": {
+        "records": 1,
+        "exact": 1
+      },
+      "record_payment": {
+        "records": 16,
+        "exact": 13
+      },
+      "refund_sale": {
+        "records": 8,
+        "exact": 7
+      },
+      "reverse_payment": {
+        "records": 1,
+        "exact": 1
+      },
+      "sales_report": {
+        "records": 4,
+        "exact": 3
+      },
+      "set_price": {
+        "records": 2,
+        "exact": 1
+      },
+      "undo_last": {
+        "records": 2,
+        "exact": 2
+      },
+      "void_sale": {
+        "records": 1,
+        "exact": 1
+      }
+    },
+    "observed_argument_cardinality": {
+      "calls/add_product": {
+        "5": 3
+      },
+      "calls/add_stock": {
+        "3": 1
+      },
+      "calls/check_balance": {
+        "1": 3
+      },
+      "calls/check_stock": {
+        "1": 3
+      },
+      "calls/exchange_sale": {
+        "2": 1
+      },
+      "calls/make_sale": {
+        "4": 3,
+        "3": 3,
+        "2": 4
+      },
+      "calls/quote_sale": {
+        "1": 3
+      },
+      "calls/record_payment": {
+        "2": 9,
+        "3": 1
+      },
+      "calls/refund_sale": {
+        "3": 7
+      },
+      "calls/reverse_payment": {
+        "1": 1
+      },
+      "calls/sales_report": {
+        "1": 3
+      },
+      "calls/set_price": {
+        "4": 1
+      },
+      "calls/undo_last": {
+        "0": 1
+      },
+      "calls/void_sale": {
+        "1": 1
+      },
+      "draft_calls/add_product": {
+        "3": 1
+      },
+      "draft_calls/add_stock": {
+        "2": 1
+      },
+      "draft_calls/check_balance": {
+        "0": 1,
+        "1": 1
+      },
+      "draft_calls/check_stock": {
+        "0": 2
+      },
+      "draft_calls/check_weather": {
+        "0": 1
+      },
+      "draft_calls/make_sale": {
+        "1": 3,
+        "3": 5,
+        "2": 2
+      },
+      "draft_calls/record_payment": {
+        "2": 5,
+        "1": 1
+      },
+      "draft_calls/refund_sale": {
+        "1": 1
+      },
+      "draft_calls/restock": {
+        "1": 1
+      },
+      "draft_calls/sales_report": {
+        "0": 1
+      },
+      "draft_calls/undo_last": {
+        "0": 2
+      }
+    },
+    "most_frequent_difference_paths": [
+      [
+        "/draft_calls/0",
+        9
+      ],
+      [
+        "/issues/0",
+        9
+      ],
+      [
+        "/reason",
+        9
+      ],
+      [
+        "/status",
+        9
+      ],
+      [
+        "/calls/0",
+        7
+      ],
+      [
+        "/issues/0/path",
+        6
+      ],
+      [
+        "/issues/1",
+        5
+      ],
+      [
+        "/calls/0/arguments/items/0/unit",
+        4
+      ],
+      [
+        "/draft_calls/0/arguments/payment",
+        4
+      ],
+      [
+        "/calls/0/arguments/items/0/quantity",
+        3
+      ],
+      [
+        "/issues/0/reason",
+        3
+      ],
+      [
+        "/issues/2",
+        2
+      ],
+      [
+        "/calls/0/arguments/items/1/quantity",
+        1
+      ],
+      [
+        "/calls/0/arguments/items/0/sellPrice",
+        1
+      ],
+      [
+        "/calls/0/arguments/items/0/line_total",
+        1
+      ],
+      [
+        "/calls/1/arguments/payment/mode",
+        1
+      ],
+      [
+        "/calls/0/arguments/scope/items/0/unit",
+        1
+      ],
+      [
+        "/calls/0/arguments/items",
+        1
+      ],
+      [
+        "/calls/0/arguments/product",
+        1
+      ],
+      [
+        "/calls/0/arguments/sellPrice",
+        1
+      ]
+    ],
+    "limitations": [
+      "Exact differences are against reference labels; they are not independent semantic judgments.",
+      "Tool counts use gold call occurrences; a multi-call record contributes more than once.",
+      "Issue-list order remains strict; dictionary key order does not matter.",
+      "Unknown values are never normalized, repaired, or accepted as correct."
+    ],
+    "sources_sha256": {
+      "combined-v4-reference.jsonl": "d8e9a1f79db917847e4e7bb6d94e51914df11e42c9eb2cf78722141a477c6f02",
+      "corpus-candidate6.jsonl": "7f51e6c1b14537c19a8cec277ed657673abd0ea9d52be0be28339fc6673d438c"
+    }
+  },
+  "context_diagnostics": {
+    "rows": 263,
+    "base_queries": 66,
+    "seed": 20261112,
+    "profiles": {
+      "empty": 65,
+      "current_unavailable": 66,
+      "current_available": 66,
+      "stale": 66
+    },
+    "sha256": "554341fc38766a955672fb020d6e054c3eeae0c3d8bcbb55edfc276ef47150c8",
+    "rules": "Current undo availability changes the gold only for explicit undo requests. Missing/stale context never authorizes undo. Non-undo queries retain their stated facts and all original operations.",
+    "limitations": [
+      "Known synthetic/agent-reviewed development queries, replicated deliberately across contexts.",
+      "Not independent natural-shop gold; aggregate score is not a population accuracy estimate.",
+      "No original training or evaluation split was modified."
+    ]
   }
 }
