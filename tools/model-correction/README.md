@@ -84,3 +84,32 @@ An agent review sampled one row per added family (23/7,425 supplementary rows,
 seed 20261112) and found no label errors in that sample. This is a small review by
 the authoring agent; independent semantic review and release evaluation remain
 outstanding. Raw artifacts and run state stay in ignored build output.
+
+`evaluate_candidate.py` can wait on the actual Windows trainer process handle,
+then verify the completed merged model's frozen identity before loading CUDA:
+
+```powershell
+python tools/model-correction/evaluate_candidate.py `
+  --engine build/model-correction/engine-corrective-20261112-r2 `
+  --output build/manual-model-checks/corrective-hf-evaluation `
+  --wait-pid 21660 `
+  --legacy-gold build/manual-model-checks/fixed-android/legacy-v4-gold.jsonl
+```
+
+Replace the PID with the real live trainer's PID; omit `--wait-pid` when training
+has finished. The optional legacy reference must contain v4 `output` envelopes
+and family metadata, not the obsolete array labels. The evaluator freezes that
+reference, preserves the full 3072-token generation budget and 6144-token context,
+requires EOS, and checkpoints every two predictions. It evaluates all four frozen
+test splits plus every added validation example, and the legacy reference when
+provided (10,332 records for this candidate). It reports exact matches, validity,
+false previews, per-tool/family errors and unfinished responses. Resuming in the
+same output directory requires unchanged evaluator/model/runtime/input hashes.
+It never installs or promotes a model. Run it through a persistent terminal or
+background process if it must outlive the current terminal.
+
+The existing 26 older inputs have agent-reviewed v4 expectations under ignored
+build output. Their original Q4 baseline scores 10/26 exact and 23/26 valid using
+the full contract validator. Three query strings also appear in candidate training
+(fraction, dozen, English report), so this is a compatibility regression set,
+not an untouched accuracy estimate. Independent natural-query gold remains needed.

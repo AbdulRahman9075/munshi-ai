@@ -71,6 +71,22 @@
     "semantic-review.json": {
       "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\model-correction\\v4-candidate-20261112-r8\\semantic-review.json",
       "sha256": "28c34d08ff112dee7c170632321828cab9932e9b65e26e89fc999317f1e6acde"
+    },
+    "legacy-v4-gold.jsonl": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\legacy-v4-gold.jsonl",
+      "sha256": "56147315bddfa0d13e30e228f2f595ba1ae8f3c1e6e336b54fb32d37bec55a96"
+    },
+    "legacy-v4-baseline-assessment.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\legacy-v4-baseline-assessment.json",
+      "sha256": "bcdeee84d763fdb2aa7f185262517b1d40dafb04fa121db50d226e8d70ea922c"
+    },
+    "request.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\corrective-hf-evaluation\\request.json",
+      "sha256": "61eaa011380a28cb611844c52de7ddce1a55e89c672499caeef7c997bbce02bb"
+    },
+    "evaluate_candidate.py": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\tools\\model-correction\\evaluate_candidate.py",
+      "sha256": "618f36f56acd520c9c9dae1423203548d1a534e8d78a03f719bd6c25311fa266"
     }
   },
   "accuracy": {
@@ -557,7 +573,8 @@
       "native_speaker_review": "pending"
     },
     "production_model_replaced": false,
-    "production_prompt_replaced": false
+    "production_prompt_replaced": false,
+    "last_logged_progress": "epoch 1 step 170/4044 loss 0.0001 lr 2.54e-05 4,444 tok/s peak 10.0GB eta 253.3min"
   },
   "q8_precision_trial": {
     "records": 64,
@@ -573,5 +590,40 @@
     "decision": "Not deployed: semantic regressions.",
     "timing_limitation": "First portion overlapped a local Gradle build; do not use this run as clean speed evidence.",
     "precision": "25 prior Q6_K tensors upgraded to Q8_0; all other tensor bytes verified identical; larger 617037344-byte mixed Q4/Q8 candidate, not pure 4-bit."
+  },
+  "older_query_assessment": {
+    "rows": 26,
+    "schema_valid": 23,
+    "exact": 10,
+    "issue_order_insensitive_exact": 10,
+    "training_query_overlap": [
+      "legacy/sale_fraction",
+      "legacy/sale_dozen",
+      "legacy/report_en"
+    ],
+    "gold_sha256": "56147315bddfa0d13e30e228f2f595ba1ae8f3c1e6e336b54fb32d37bec55a96",
+    "scope": "Existing 26 legacy inputs, newly explicit agent-reviewed v4 expectations; development regression check, not untouched independent accuracy gold. Only issue-list order normalized in secondary metric. Calls/item order and every argument remain strict."
+  },
+  "queued_evaluation": {
+    "state_at_check": {
+      "state": "waiting_for_training",
+      "pid": 11204,
+      "updated_at": "2026-11-12T11:43:13+0500",
+      "training_pid": 21660,
+      "process_handle_acquired": true
+    },
+    "path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\corrective-hf-evaluation",
+    "records_planned": 10332,
+    "max_new_tokens": 3072,
+    "context_limit": 6144,
+    "split_counts": {
+      "test_challenge": 38,
+      "legacy_v4": 26,
+      "corrective_validation": 1808,
+      "test_ood": 1163,
+      "test_templates": 6182,
+      "test_iid": 1115
+    },
+    "scope": "Full frozen test splits + all supplementary validation + agent-reviewed legacy compatibility reference; not independent natural-shop accuracy. No model promotion."
   }
 }
