@@ -18,7 +18,7 @@ internal object UnitConverter {
         "litre" to listOf("l", "lt", "ltr", "litre", "litres", "liter", "liters", "لیٹر", "ltrs"),
         "ml" to listOf("ml", "millilitre", "millilitres", "milliliter", "milliliters", "mils"),
         "dozen" to listOf("dozen", "dozens", "darjan", "درجن", "dz", "doz"),
-        "pcs" to listOf("pcs", "pc", "piece", "pieces", "dana", "dane", "عدد", "nos", "no", "num", "number", "anda", "ande", "anday", "انڈا", "انڈے"),
+        "pcs" to listOf("pcs", "pc", "piece", "pieces", "dana", "dane", "عدد", "nos", "no", "num", "number", "anda", "ande", "anday", "andey", "انڈا", "انڈے"),
         "packet" to listOf("packet", "packets", "pkt", "pkts", "paket", "پیکٹ", "pack", "packs"),
         "bottle" to listOf("bottle", "bottles", "botal", "botl", "botls"),
         "carton" to listOf("carton", "cartons", "ctn", "کارٹن"),

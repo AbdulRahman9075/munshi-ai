@@ -47,6 +47,30 @@
     "android-quant-probe-results.log": {
       "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\android-quant-probe-results.log",
       "sha256": "99bd660c94d64867c4716d1191d5c4e32cedf348bc5b6d9bfebd731e463b3be7"
+    },
+    "corpus6-summary.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\corpus6-summary.json",
+      "sha256": "6196c673e4346270302033cc31316f2d2adc9c7de0b38015fdc1427091a67a28"
+    },
+    "q8-comparison-summary.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\q8-comparison-summary.json",
+      "sha256": "3458ffb77121e9879e6ad3aed9a99d440ae566c5271f086fbe82ea8c48b1144b"
+    },
+    "q8-tensor-verification-r2.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\q8-tensor-verification-r2.json",
+      "sha256": "aca59b682bb86c0cb1ab1c76aad6f6bef186b568cbedef1733469738c6f49950"
+    },
+    "preflight-job.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\model-correction\\engine-corrective-20261112-r2\\preflight-job.json",
+      "sha256": "77467f22c375062fa450af75d6cb46502e7759ef2acd49a3d88968e6723f1aae"
+    },
+    "correction-manifest.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\model-correction\\v4-candidate-20261112-r8\\correction-manifest.json",
+      "sha256": "5004da5bc21a17162ca10c4cb0ec726eac8d32cb997200be511f53753bfe2dcd"
+    },
+    "semantic-review.json": {
+      "local_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\model-correction\\v4-candidate-20261112-r8\\semantic-review.json",
+      "sha256": "28c34d08ff112dee7c170632321828cab9932e9b65e26e89fc999317f1e6acde"
     }
   },
   "accuracy": {
@@ -86,7 +110,7 @@
         11205
       ]
     },
-    "limitations": "Warm inference only; early baseline has one observation per query. No 5x claim. Kernel emulator check pending; no real ARM64 phone timings. Latest kernel timings use restarted app sessions with different session IDs; the sale response changed and remained incorrect. A fixed-input paired run is required.",
+    "limitations": "Earlier screen timings used different session IDs and are exploratory. Latest fixed 64-query JNI comparison shows 3.276x aggregate request speedup, one run/configuration; context/output limits and model unchanged. No 5x or ARM phone speed claim.",
     "sse_kernel_batch64_ms": {
       "sale": [
         9971,
@@ -105,11 +129,11 @@
     "Custom SSE wrappers were slower than stock kernels at the same 64-token batch on all four fixed smoke inputs; removed from production build. Smaller cache chunks are retained."
   ],
   "remaining": [
-    "Inspect the live full-corpus job, compare per-record outputs, timing and semantic failures; do not restart on observation timeout.",
-    "Use comparable paired runs before any 5x speed claim.",
-    "Resolve quantity, payment, multi-action and older-query semantic failures without regressing refunds or other tools.",
-    "Retain full context/output/action limits and separate branch; build/lint, update documentation and push validated changes without merge.",
-    "Prepare isolated corrective training coverage for demonstrated semantic failures after the controlled benchmark; preserve old data/model and use separate validation. Prompt-only trials have not established a safe improvement."
+    "Reach and verify 5x speedup without reducing context, output or action limits; validate on real ARM hardware when available.",
+    "Monitor isolated corrective training to completion, evaluate all frozen splits and older queries, export separately and compare quantized semantics before promotion.",
+    "Resolve known quantity, pricing, payment, multi-action and false-preview defects; do not infer semantic accuracy from schema validity or validation loss.",
+    "Obtain independent native-speaker/natural-shop validation before a broad accuracy or release claim.",
+    "Keep changes on separate feature branch; never merge."
   ],
   "fixed_input_smoke": {
     "scope": "Fixed-payload Android JNI smoke comparison; 4 synthetic inputs, one run per configuration. Warm request latency excludes model/prefix preparation.",
@@ -357,7 +381,42 @@
     "path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\corpus-job.json",
     "scope": "38 v4 examples + all 26 older inputs, stock kernels, fixed payloads, baseline512 then candidate64, full 6144 context and 3072 answer budget. Temporary benchmark-only emulator affinity controlled and restored by driver.",
     "tool_session_id": 18266,
-    "status": "running_not_a_result"
+    "status": "complete",
+    "result": {
+      "scope": "64 fixed-payload Android JNI queries per profile; one run each; both profiles stock kernels and three threads; same model/context/output limits; emulator CPU affinity controlled and restored. Development corpus, not independent human gold.",
+      "profiles": {
+        "baseline512": {
+          "rows": 64,
+          "v4_rows": 38,
+          "v4_exact": 30,
+          "schema_failed": 4,
+          "unfinished": 0,
+          "total_ms": 772827.2251,
+          "median_ms": 11920.823049999999,
+          "p95_ms": 14695.373
+        },
+        "candidate64": {
+          "rows": 64,
+          "v4_rows": 38,
+          "v4_exact": 30,
+          "schema_failed": 4,
+          "unfinished": 0,
+          "total_ms": 401213.7962,
+          "median_ms": 6073.97365,
+          "p95_ms": 8942.2785
+        }
+      },
+      "aggregate_speedup": 1.9262229574846312,
+      "median_speedup": 1.9626069747602541,
+      "changed_answers": [
+        "legacy/sale_fraction",
+        "legacy/payment_roman",
+        "legacy/restock_en"
+      ],
+      "v4_regressions": [],
+      "five_x_met": false,
+      "broad_accuracy_verified": false
+    }
   },
   "undo_prompt_experiment": {
     "state_path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\undo-prompt-job.json",
@@ -381,5 +440,138 @@
     },
     "test_iid_exact_pct": 99.73094170403587,
     "limitation": "Synthetic evaluation targets; not independent natural-shop gold."
+  },
+  "six_thread_corpus": {
+    "scope": "Same 64 fixed-payload Android JNI development queries, one run/configuration; stock kernels and unchanged model/context/output limits. Not independent natural-shop validation.",
+    "profiles": {
+      "baseline512": {
+        "records": 64,
+        "v4_exact": 30,
+        "v4_records": 38,
+        "schema_failures": 4,
+        "total_ms": 772827.2251,
+        "median_ms": 11920.823049999999,
+        "p95_ms": 14695.373
+      },
+      "candidate64": {
+        "records": 64,
+        "v4_exact": 30,
+        "v4_records": 38,
+        "schema_failures": 4,
+        "total_ms": 401213.7962,
+        "median_ms": 6073.97365,
+        "p95_ms": 8942.2785
+      },
+      "candidate6": {
+        "records": 64,
+        "v4_exact": 30,
+        "v4_records": 38,
+        "schema_failures": 4,
+        "total_ms": 235871.4844,
+        "median_ms": 3758.03845,
+        "p95_ms": 5255.3327
+      }
+    },
+    "aggregate_speedup": 3.2764758617002205,
+    "changed_answers": [
+      "v4/sale/unit_rate",
+      "legacy/sale_fraction",
+      "legacy/restock_en"
+    ],
+    "v4_regressions": [],
+    "five_x_met": false
+  },
+  "thread_abba": {
+    "scope": "ABBA four fixed inputs per fresh process, 16 responses; stock kernels, batch64, full limits; not broad semantic accuracy.",
+    "three_thread_total_ms": 56059.983100000005,
+    "six_thread_total_ms": 36902.4633,
+    "raw_answer_differences": [],
+    "records": 16,
+    "speedup": 1.5191393226045158
+  },
+  "corrective_training": {
+    "state_at_check": {
+      "pid": 21660,
+      "state": "running",
+      "started_at": "2026-11-12T11:29:50+0500",
+      "engine": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\model-correction\\engine-corrective-20261112-r2",
+      "scope": "Isolated experimental continued LoRA, 2 full epochs, all original records retained; no app model promotion"
+    },
+    "preflight": {
+      "pid": 16048,
+      "state": "complete",
+      "scope": "Full corpus preflight; no training launched",
+      "splits": {
+        "train": {
+          "rows": 16169,
+          "tokenized": 16169,
+          "max_tokens": 2463,
+          "mean_tokens": 2178.0,
+          "truncated": 0
+        },
+        "validation": {
+          "rows": 8043,
+          "tokenized": 8043,
+          "max_tokens": 2456,
+          "mean_tokens": 2177.2,
+          "truncated": 0
+        },
+        "test_iid": {
+          "rows": 1115,
+          "tokenized": 1115,
+          "max_tokens": 2456,
+          "mean_tokens": 2170.8,
+          "truncated": 0
+        },
+        "test_ood": {
+          "rows": 1163,
+          "tokenized": 1163,
+          "max_tokens": 2458,
+          "mean_tokens": 2173.7,
+          "truncated": 0
+        },
+        "test_templates": {
+          "rows": 6182,
+          "tokenized": 6182,
+          "max_tokens": 2448,
+          "mean_tokens": 2172.0,
+          "truncated": 0
+        },
+        "test_challenge": {
+          "rows": 38,
+          "tokenized": 38,
+          "max_tokens": 2268,
+          "mean_tokens": 2163.5,
+          "truncated": 0
+        }
+      }
+    },
+    "added_train": 5617,
+    "added_validation": 1808,
+    "semantic_review": {
+      "sample_size": 23,
+      "population": 7425,
+      "seed": 20261112,
+      "label_errors_observed": 0,
+      "independent": false,
+      "native_speaker_review": "pending"
+    },
+    "production_model_replaced": false,
+    "production_prompt_replaced": false
+  },
+  "q8_precision_trial": {
+    "records": 64,
+    "v4_exact": 29,
+    "v4_rows": 38,
+    "schema_failures": 3,
+    "total_ms": 215536.0093,
+    "median_ms": 3253.95175,
+    "correct_to_incorrect": [
+      "v4/sale/explicit_cost_and_sell"
+    ],
+    "incorrect_to_correct": [],
+    "decision": "Not deployed: semantic regressions.",
+    "timing_limitation": "First portion overlapped a local Gradle build; do not use this run as clean speed evidence.",
+    "precision": "25 prior Q6_K tensors upgraded to Q8_0; all other tensor bytes verified identical; larger 617037344-byte mixed Q4/Q8 candidate, not pure 4-bit."
   }
 }
