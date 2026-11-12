@@ -71,5 +71,14 @@
     "inference_query_submitted": false,
     "root_cause": "SIGILL in ggml_cpu_init while translating ARM64-only native library on x86_64 emulator.",
     "fix": "Package native x86_64 alongside ARM64; disable build-host native CPU tuning and optional x86 SIMD extensions."
+  },
+  "current_optimization_build": {
+    "apk_bytes": 1097896743,
+    "native_math": "stock pinned llama.cpp; custom SSE wrappers removed after controlled comparison",
+    "v4_batch_size": 64,
+    "context_size": 6144,
+    "max_new_tokens": 3072,
+    "build_and_lint": "passed; fixed-android/control-app-build.log",
+    "goal_status": "in progress; 5x and broad semantic accuracy unproven"
   }
 }

@@ -101,12 +101,261 @@
   "rejected_changes": [
     "Global few-shot prompt introduced a refund quantity/unit regression.",
     "RAM prefix snapshot had identical answers on 32 requests but 7% slower aggregate request time and retained approximately 39 MB. Reverted.",
-    "Quantity normalization/facts could invent cash modes and were not deployed."
+    "Quantity normalization/facts could invent cash modes and were not deployed.",
+    "Custom SSE wrappers were slower than stock kernels at the same 64-token batch on all four fixed smoke inputs; removed from production build. Smaller cache chunks are retained."
   ],
   "remaining": [
-    "Run fixed-context baseline/candidate Android comparison and larger semantic corpus; Android kernel arithmetic check passed.",
+    "Inspect the live full-corpus job, compare per-record outputs, timing and semantic failures; do not restart on observation timeout.",
     "Use comparable paired runs before any 5x speed claim.",
     "Resolve quantity, payment, multi-action and older-query semantic failures without regressing refunds or other tools.",
     "Retain full context/output/action limits and separate branch; build/lint, update documentation and push validated changes without merge."
-  ]
+  ],
+  "fixed_input_smoke": {
+    "scope": "Fixed-payload Android JNI smoke comparison; 4 synthetic inputs, one run per configuration. Warm request latency excludes model/prefix preparation.",
+    "profiles": {
+      "baseline512": {
+        "total_ms": 85213.8042,
+        "ratio_vs_baseline": 1.0,
+        "answers_equal_control64": false,
+        "rows": [
+          {
+            "id": "original",
+            "stats": [
+              1880,
+              119,
+              13613,
+              11935,
+              0,
+              1536
+            ],
+            "ms": 25561.3992,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiYW5kZXkiLCJxdWFudGl0eSI6MiwidW5pdCI6ImFuZGV5In0seyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjIsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJtaXhlZCIsInBhaWRfYW1vdW50IjoyLCJjcmVkaXRfYW1vdW50IjoyfX19XSwiaXNzdWVzIjpbeyJjYWxsX2luZGV4IjowLCJwYXRoIjoiL2FyZ3VtZW50cy9pdGVtcy8wL3F1YW50aXR5IiwicmVhc29uIjoibWlzc2luZyJ9LHsiY2FsbF9pbmRleCI6MSwicGF0aCI6Ii9hcmd1bWVudHMvaXRlbXMvMS91bml0IiwicmVhc29uIjoibWlzc2luZyJ9XSwicmVhc29uIjoibmVlZHNfY2xhcmlmaWNhdGlvbiJ9"
+          },
+          {
+            "id": "cash",
+            "stats": [
+              1883,
+              72,
+              13663,
+              7215,
+              0,
+              1536
+            ],
+            "ms": 20890.1979,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6Im1ha2Vfc2FsZSIsImFyZ3VtZW50cyI6eyJpdGVtcyI6W3sicHJvZHVjdCI6ImRhcmphbiBhbmRleSIsInF1YW50aXR5IjoyLCJ1bml0IjoiYW5keSJ9LHsicHJvZHVjdCI6ImNoZWVuaSIsInF1YW50aXR5IjoyLCJ1bml0Ijoia2lsbyJ9XSwicGF5bWVudCI6eyJtb2RlIjoiY2FzaCJ9fX1dLCJkcmFmdF9jYWxscyI6W10sImlzc3VlcyI6W10sInJlYXNvbiI6Im5vbmUifQ=="
+          },
+          {
+            "id": "balance",
+            "stats": [
+              1872,
+              37,
+              12962,
+              3747,
+              0,
+              1536
+            ],
+            "ms": 16721.1305,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6ImNoZWNrX2JhbGFuY2UiLCJhcmd1bWVudHMiOnsiY3VzdG9tZXIiOiJBbGkifX1dLCJkcmFmdF9jYWxscyI6W10sImlzc3VlcyI6W10sInJlYXNvbiI6Im5vbmUifQ=="
+          },
+          {
+            "id": "legacy",
+            "stats": [
+              1883,
+              82,
+              13613,
+              8416,
+              0,
+              1536
+            ],
+            "ms": 22041.0766,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjUsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJjcmVkaXQifSwiY3VzdG9tZXIiOiJBbGkifX1dLCJpc3N1ZXMiOlt7ImNhbGxfaW5kZXgiOjAsInBhdGgiOiIvYXJndW1lbnRzL2l0ZW1zLzAvcXVhbnRpdHkiLCJyZWFzb24iOiJtaXNzaW5nIn1dLCJyZWFzb24iOiJuZWVkc19jbGFyaWZpY2F0aW9uIn0="
+          }
+        ]
+      },
+      "candidate64": {
+        "total_ms": 46370.072700000004,
+        "ratio_vs_baseline": 1.8376896829838265,
+        "answers_equal_control64": true,
+        "rows": [
+          {
+            "id": "original",
+            "stats": [
+              1880,
+              119,
+              4094,
+              11718,
+              0,
+              1792
+            ],
+            "ms": 15836.3986,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiYW5kZXkiLCJxdWFudGl0eSI6MiwidW5pdCI6ImFuZGV5In0seyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjIsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJtaXhlZCIsInBhaWRfYW1vdW50IjoyLCJjcmVkaXRfYW1vdW50IjoyfX19XSwiaXNzdWVzIjpbeyJjYWxsX2luZGV4IjowLCJwYXRoIjoiL2FyZ3VtZW50cy9pdGVtcy8wL3F1YW50aXR5IiwicmVhc29uIjoibWlzc2luZyJ9LHsiY2FsbF9pbmRleCI6MSwicGF0aCI6Ii9hcmd1bWVudHMvaXRlbXMvMC91bml0IiwicmVhc29uIjoibWlzc2luZyJ9XSwicmVhc29uIjoibmVlZHNfY2xhcmlmaWNhdGlvbiJ9"
+          },
+          {
+            "id": "cash",
+            "stats": [
+              1883,
+              70,
+              4185,
+              6901,
+              0,
+              1792
+            ],
+            "ms": 11098.4639,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6Im1ha2Vfc2FsZSIsImFyZ3VtZW50cyI6eyJpdGVtcyI6W3sicHJvZHVjdCI6ImFuZGV5IiwicXVhbnRpdHkiOjIsInVuaXQiOiJhbmR5In0seyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjIsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJjYXNoIn19fV0sImRyYWZ0X2NhbGxzIjpbXSwiaXNzdWVzIjpbXSwicmVhc29uIjoibm9uZSJ9"
+          },
+          {
+            "id": "balance",
+            "stats": [
+              1872,
+              37,
+              3643,
+              3541,
+              0,
+              1792
+            ],
+            "ms": 7195.5846,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6ImNoZWNrX2JhbGFuY2UiLCJhcmd1bWVudHMiOnsiY3VzdG9tZXIiOiJBbGkifX1dLCJkcmFmdF9jYWxscyI6W10sImlzc3VlcyI6W10sInJlYXNvbiI6Im5vbmUifQ=="
+          },
+          {
+            "id": "legacy",
+            "stats": [
+              1883,
+              82,
+              4280,
+              7949,
+              0,
+              1792
+            ],
+            "ms": 12239.6256,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjUsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJjcmVkaXQifSwiY3VzdG9tZXIiOiJBbGkifX1dLCJpc3N1ZXMiOlt7ImNhbGxfaW5kZXgiOjAsInBhdGgiOiIvYXJndW1lbnRzL2l0ZW1zLzAvcXVhbnRpdHkiLCJyZWFzb24iOiJtaXNzaW5nIn1dLCJyZWFzb24iOiJuZWVkc19jbGFyaWZpY2F0aW9uIn0="
+          }
+        ]
+      },
+      "control64": {
+        "total_ms": 26533.4018,
+        "ratio_vs_baseline": 3.2115672480412973,
+        "answers_equal_control64": true,
+        "rows": [
+          {
+            "id": "original",
+            "stats": [
+              1880,
+              119,
+              3038,
+              6197,
+              0,
+              1792
+            ],
+            "ms": 9247.006,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiYW5kZXkiLCJxdWFudGl0eSI6MiwidW5pdCI6ImFuZGV5In0seyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjIsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJtaXhlZCIsInBhaWRfYW1vdW50IjoyLCJjcmVkaXRfYW1vdW50IjoyfX19XSwiaXNzdWVzIjpbeyJjYWxsX2luZGV4IjowLCJwYXRoIjoiL2FyZ3VtZW50cy9pdGVtcy8wL3F1YW50aXR5IiwicmVhc29uIjoibWlzc2luZyJ9LHsiY2FsbF9pbmRleCI6MSwicGF0aCI6Ii9hcmd1bWVudHMvaXRlbXMvMC91bml0IiwicmVhc29uIjoibWlzc2luZyJ9XSwicmVhc29uIjoibmVlZHNfY2xhcmlmaWNhdGlvbiJ9"
+          },
+          {
+            "id": "cash",
+            "stats": [
+              1883,
+              70,
+              2435,
+              3789,
+              0,
+              1792
+            ],
+            "ms": 6232.6773,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6Im1ha2Vfc2FsZSIsImFyZ3VtZW50cyI6eyJpdGVtcyI6W3sicHJvZHVjdCI6ImFuZGV5IiwicXVhbnRpdHkiOjIsInVuaXQiOiJhbmR5In0seyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjIsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJjYXNoIn19fV0sImRyYWZ0X2NhbGxzIjpbXSwiaXNzdWVzIjpbXSwicmVhc29uIjoibm9uZSJ9"
+          },
+          {
+            "id": "balance",
+            "stats": [
+              1872,
+              37,
+              2106,
+              1942,
+              0,
+              1792
+            ],
+            "ms": 4056.9337,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6ImNoZWNrX2JhbGFuY2UiLCJhcmd1bWVudHMiOnsiY3VzdG9tZXIiOiJBbGkifX1dLCJkcmFmdF9jYWxscyI6W10sImlzc3VlcyI6W10sInJlYXNvbiI6Im5vbmUifQ=="
+          },
+          {
+            "id": "legacy",
+            "stats": [
+              1883,
+              82,
+              2435,
+              4553,
+              0,
+              1792
+            ],
+            "ms": 6996.7848,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjUsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJjcmVkaXQifSwiY3VzdG9tZXIiOiJBbGkifX1dLCJpc3N1ZXMiOlt7ImNhbGxfaW5kZXgiOjAsInBhdGgiOiIvYXJndW1lbnRzL2l0ZW1zLzAvcXVhbnRpdHkiLCJyZWFzb24iOiJtaXNzaW5nIn1dLCJyZWFzb24iOiJuZWVkc19jbGFyaWZpY2F0aW9uIn0="
+          }
+        ]
+      },
+      "control8": {
+        "total_ms": 33575.3214,
+        "ratio_vs_baseline": 2.5379892327702334,
+        "answers_equal_control64": true,
+        "rows": [
+          {
+            "id": "original",
+            "stats": [
+              1880,
+              119,
+              2465,
+              12046,
+              0,
+              1840
+            ],
+            "ms": 14521.7317,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiYW5kZXkiLCJxdWFudGl0eSI6MiwidW5pdCI6ImFuZGV5In0seyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjIsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJtaXhlZCIsInBhaWRfYW1vdW50IjoyLCJjcmVkaXRfYW1vdW50IjoyfX19XSwiaXNzdWVzIjpbeyJjYWxsX2luZGV4IjowLCJwYXRoIjoiL2FyZ3VtZW50cy9pdGVtcy8wL3F1YW50aXR5IiwicmVhc29uIjoibWlzc2luZyJ9LHsiY2FsbF9pbmRleCI6MSwicGF0aCI6Ii9hcmd1bWVudHMvaXRlbXMvMC91bml0IiwicmVhc29uIjoibWlzc2luZyJ9XSwicmVhc29uIjoibmVlZHNfY2xhcmlmaWNhdGlvbiJ9"
+          },
+          {
+            "id": "cash",
+            "stats": [
+              1883,
+              70,
+              2710,
+              7078,
+              0,
+              1840
+            ],
+            "ms": 9799.8078,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6Im1ha2Vfc2FsZSIsImFyZ3VtZW50cyI6eyJpdGVtcyI6W3sicHJvZHVjdCI6ImFuZGV5IiwicXVhbnRpdHkiOjIsInVuaXQiOiJhbmR5In0seyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjIsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJjYXNoIn19fV0sImRyYWZ0X2NhbGxzIjpbXSwiaXNzdWVzIjpbXSwicmVhc29uIjoibm9uZSJ9"
+          },
+          {
+            "id": "balance",
+            "stats": [
+              1872,
+              37,
+              1579,
+              1928,
+              0,
+              1840
+            ],
+            "ms": 3520.819,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6InByZXZpZXciLCJjYWxscyI6W3sibmFtZSI6ImNoZWNrX2JhbGFuY2UiLCJhcmd1bWVudHMiOnsiY3VzdG9tZXIiOiJBbGkifX1dLCJkcmFmdF9jYWxscyI6W10sImlzc3VlcyI6W10sInJlYXNvbiI6Im5vbmUifQ=="
+          },
+          {
+            "id": "legacy",
+            "stats": [
+              1883,
+              82,
+              1449,
+              4276,
+              0,
+              1840
+            ],
+            "ms": 5732.9629,
+            "output_base64": "eyJzY2hlbWFfdmVyc2lvbiI6IjQuMCIsInN0YXR1cyI6ImNsYXJpZnkiLCJjYWxscyI6W10sImRyYWZ0X2NhbGxzIjpbeyJuYW1lIjoibWFrZV9zYWxlIiwiYXJndW1lbnRzIjp7Iml0ZW1zIjpbeyJwcm9kdWN0IjoiY2hlZW5pIiwicXVhbnRpdHkiOjUsInVuaXQiOiJraWxvIn1dLCJwYXltZW50Ijp7Im1vZGUiOiJjcmVkaXQifSwiY3VzdG9tZXIiOiJBbGkifX1dLCJpc3N1ZXMiOlt7ImNhbGxfaW5kZXgiOjAsInBhdGgiOiIvYXJndW1lbnRzL2l0ZW1zLzAvcXVhbnRpdHkiLCJyZWFzb24iOiJtaXNzaW5nIn1dLCJyZWFzb24iOiJuZWVkc19jbGFyaWZpY2F0aW9uIn0="
+          }
+        ]
+      }
+    },
+    "targets_met": false
+  },
+  "full_corpus_job": {
+    "path": "D:\\23k-0840\\FYP PROJECT APP\\munshi-ai\\build\\manual-model-checks\\fixed-android\\corpus-job.json",
+    "scope": "38 v4 examples + all 26 older inputs, stock kernels, fixed payloads, baseline512 then candidate64, full 6144 context and 3072 answer budget. Temporary benchmark-only emulator affinity controlled and restored by driver.",
+    "tool_session_id": 18266,
+    "status": "running_not_a_result"
+  }
 }

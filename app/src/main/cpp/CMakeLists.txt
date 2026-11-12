@@ -43,17 +43,6 @@ add_subdirectory(${LLAMA_DIR} build-llama)
 
 add_library(munshi_llama SHARED llama_bridge.cpp)
 
-if (ANDROID_ABI STREQUAL "x86_64")
-    # The pinned CPU backend falls back to scalar K-quant kernels without AVX.
-    # These ABI-safe kernels preserve its integer lanes and float summation order.
-    target_sources(munshi_llama PRIVATE sse_quant_dot.cpp)
-    set_source_files_properties(sse_quant_dot.cpp PROPERTIES COMPILE_OPTIONS "-msse4.2")
-    target_include_directories(munshi_llama PRIVATE ${LLAMA_DIR}/ggml/src)
-    target_link_options(munshi_llama PRIVATE
-        "-Wl,--wrap=ggml_vec_dot_q4_K_q8_K"
-        "-Wl,--wrap=ggml_vec_dot_q6_K_q8_K")
-endif()
-
 target_include_directories(munshi_llama PRIVATE
         ${LLAMA_DIR}/include
         ${LLAMA_DIR}/ggml/include)
