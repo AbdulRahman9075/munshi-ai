@@ -1,5 +1,9 @@
 # v4 experimental model integration
 
+## Emulator startup recheck (12 November 2026)
+
+Installed the latest local debug APK with `adb install -r` on emulator-5554, preserving app data, after a renewed report of an AI-page startup crash. Cold-started MainActivity and opened AI from Home. Android loaded `lib/x86_64/libmunshi_llama.so`; the v4 model logged context 6144, batch 64 and six threads. The page progressed from Preparing the assistant to Assistant ready, with the same live process (PID 23578). The crash buffer was empty and dumpsys reported no ANR since boot. Initial prompt preparation took tens of seconds; no query or shop transaction was submitted. Existing assembleDebug/lintDebug build succeeded. The original ABI/SIGILL fix is already committed as 27db62a; this recheck required updating the installed APK, with no additional crash-related source change. Separate model-correction work remains uncommitted and is outside this startup verification.
+
 ## Emulator crash fix (11 November 2026)
 
 - An emulator became available after the initial branch push. Its crash buffer showed repeated SIGILL in `ggml_cpu_init` during `llama_backend_init`: the x86-64 Android 17 emulator was translating the APK's ARM64-only native library. This was a native startup failure before inference.
