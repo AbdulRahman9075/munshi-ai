@@ -33,6 +33,8 @@ import com.munshi_ai.data.repository.MunshiRepository
 import com.munshi_ai.ui.common.AppConfig
 import com.munshi_ai.ui.common.LocalAppConfig
 import com.munshi_ai.ui.screens.AiCommandScreen
+import com.munshi_ai.ui.screens.analytics.AnalyticsHostScreen
+import com.munshi_ai.ui.screens.analytics.rememberAnalyticsStore
 import com.munshi_ai.ui.screens.CustomerDetailScreen
 import com.munshi_ai.ui.screens.CustomerLedgerScreen
 import com.munshi_ai.ui.screens.HomeScreen
@@ -68,6 +70,7 @@ fun MunshiApp(
 ) {
     val nav = rememberSaveable(saver = AppNavigator.Saver) { AppNavigator() }
     val cart = remember { PosCartState() }
+    val analyticsStore = rememberAnalyticsStore()
     val stateHolder = rememberSaveableStateHolder()
     var config by remember { mutableStateOf(AppConfig()) }
     var settingsVersion by remember { mutableIntStateOf(0) }
@@ -115,6 +118,7 @@ fun MunshiApp(
                         Routes.CUSTOMERS -> CustomerLedgerScreen(repo, nav)
                         Routes.ASSISTANT -> AiCommandScreen(repo, nav)
                         Routes.REPORTS -> ReportsScreen(repo, nav)
+                        Routes.ANALYTICS -> AnalyticsHostScreen(repo, nav, analyticsStore)
                         Routes.SETTINGS -> SettingsScreen(
                             repo = repo,
                             nav = nav,

@@ -428,6 +428,7 @@ fun HomeScreen(repo: MunshiRepository, nav: AppNavigator) {
                         item { QuickAction("Add product") { nav.openTab(Routes.INVENTORY) } }
                         item { QuickAction("Receive payment") { nav.openTab(Routes.CUSTOMERS) } }
                         item { QuickAction("Reports") { nav.push(Route(Routes.REPORTS)) } }
+                        item { QuickAction("Analytics") { nav.push(Route(Routes.ANALYTICS)) } }
                         item { QuickAction("AI command") { nav.openTab(Routes.ASSISTANT) } }
                     }
                 }

@@ -297,18 +297,45 @@ BEGIN
 END;
 
 -- Outstanding credit is created automatically when a customer sale is inserted.
+--DROP TRIGGER IF EXISTS trg_sale_create_ledger_credit;
+--CREATE TRIGGER trg_sale_create_ledger_credit
+--AFTER INSERT ON StoreTransaction
+--FOR EACH ROW
+--WHEN NEW.type = 'SALE' AND NEW.customerId IS NOT NULL
+-- AND ROUND(NEW.totalAmount - NEW.amountPaid, 2) > 0
+--BEGIN
+--    INSERT INTO LedgerEntry
+--        (customerId, entryType, amount, transactionId, note, source)
+--    VALUES
+--        (NEW.customerId, 'CREDIT', ROUND(NEW.totalAmount - NEW.amountPaid, 2),
+--         NEW.id, 'Automatic credit from sale', NEW.source);
+--END;
 DROP TRIGGER IF EXISTS trg_sale_create_ledger_credit;
+
 CREATE TRIGGER trg_sale_create_ledger_credit
 AFTER INSERT ON StoreTransaction
-FOR EACH ROW
-WHEN NEW.type = 'SALE' AND NEW.customerId IS NOT NULL
- AND ROUND(NEW.totalAmount - NEW.amountPaid, 2) > 0
+WHEN NEW.type = 'SALE'
+     AND NEW.customerId IS NOT NULL
+     AND ROUND(NEW.totalAmount - NEW.amountPaid, 2) > 0
 BEGIN
-    INSERT INTO LedgerEntry
-        (customerId, entryType, amount, transactionId, note, source)
-    VALUES
-        (NEW.customerId, 'CREDIT', ROUND(NEW.totalAmount - NEW.amountPaid, 2),
-         NEW.id, 'Automatic credit from sale', NEW.source);
+    INSERT INTO LedgerEntry (
+        customerId,
+        entryType,
+        amount,
+        transactionId,
+        note,
+        source,
+        timestamp
+    )
+    VALUES (
+        NEW.customerId,
+        'CREDIT',
+        ROUND(NEW.totalAmount - NEW.amountPaid, 2),
+        NEW.id,
+        'Automatic credit from sale',
+        NEW.source,
+        NEW.timestamp
+    );
 END;
 
 DROP TRIGGER IF EXISTS trg_ledger_credit_validate;

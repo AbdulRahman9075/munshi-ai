@@ -12,6 +12,7 @@ object Routes {
     const val CUSTOMERS = "customers"
     const val ASSISTANT = "assistant"
     const val REPORTS = "reports"
+    const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
     const val PRODUCT = "product"
     const val LEDGER = "ledger"

@@ -27,6 +27,10 @@ class LedgerRepository internal constructor(
     /** PAYMENT: customer pays money against their khata. Paying more than owed leaves a negative (advance) balance. */
     fun recordPayment(request: PaymentRequest): RepoResult<PaymentResult> = guarded { doRecordPayment(request) }
 
+    fun recordPaymentAt(request: PaymentRequest, timestamp: String) =
+        guarded {
+            doRecordPayment(request, timestamp)
+        }
     /** BALANCE_CHECK: what a customer owes, with their last few ledger entries. */
     fun checkBalance(customer: CustomerRef): RepoResult<BalanceInfo> = guarded {
         when (val r = resolver.resolveCustomer(customer)) {
@@ -47,6 +51,8 @@ class LedgerRepository internal constructor(
             is RepoResult.Failure -> r
         }
     }
+
+
 
     // ====================================================== manual / UI
 
@@ -116,7 +122,8 @@ class LedgerRepository internal constructor(
 
     // ------------------------------------------------------------ internals
 
-    private fun doRecordPayment(req: PaymentRequest): RepoResult<PaymentResult> {
+    private fun doRecordPayment(req: PaymentRequest,
+                                timestamp: String? = null): RepoResult<PaymentResult> {
         // NaN/Infinity would be stored as NULL and violate NOT NULL, so reject them up front.
         if (!req.amount.isFinite()) return fail(RepoError.INVALID_INPUT, "Payment amount is not a valid number")
         val amount = req.amount.round2()
@@ -133,16 +140,30 @@ class LedgerRepository internal constructor(
         val method = req.method.name.takeIf { it in ALLOWED_PAYMENT_METHODS } ?: "OTHER"
 
         val entryId = db.transaction {
+//            val id = db.insert(
+//                "LedgerEntry",
+//                mapOf(
+//                    "customerId" to customerId,
+//                    "entryType" to "PAYMENT",
+//                    "amount" to -amount,
+//                    "paymentMethod" to method,
+//                    "note" to req.notes.clean(),
+//                    "source" to req.source.name,
+//                ),
+//            )
+
             val id = db.insert(
                 "LedgerEntry",
-                mapOf(
+                linkedMapOf<String, Any?>(
                     "customerId" to customerId,
                     "entryType" to "PAYMENT",
                     "amount" to -amount,
                     "paymentMethod" to method,
                     "note" to req.notes.clean(),
                     "source" to req.source.name,
-                ),
+                ).apply {
+                    timestamp?.let { put("timestamp", it) }
+                },
             )
 
             var remaining = amount

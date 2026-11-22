@@ -34,6 +34,15 @@ class SalesRepository internal constructor(
      */
     fun recordCreditSale(request: SaleRequest): RepoResult<SaleOutcome> = guarded { processSale(request, credit = true) }
 
+    fun recordSaleAt(request: SaleRequest, timestamp: String) =
+        guarded {
+            processSale(request, credit = false, timestamp = timestamp)
+        }
+
+    fun recordCreditSaleAt(request: SaleRequest, timestamp: String) =
+        guarded {
+            processSale(request, credit = true, timestamp = timestamp)
+        }
     // ====================================================== manual / UI
 
     fun getTransactionDetail(id: Long): RepoResult<TransactionDetail> = guarded {
@@ -105,7 +114,8 @@ class SalesRepository internal constructor(
         val lineTotal: Double,
     )
 
-    private fun processSale(req: SaleRequest, credit: Boolean): RepoResult<SaleOutcome> {
+    private fun processSale(req: SaleRequest, credit: Boolean,
+                            timestamp: String? = null): RepoResult<SaleOutcome> {
         // ---- 1. validate and resolve everything BEFORE writing anything
         if (req.items.isEmpty()) return fail(RepoError.INVALID_INPUT, "A sale needs at least one item")
         if (req.discount < 0.0) return fail(RepoError.INVALID_INPUT, "Discount cannot be negative")
@@ -191,9 +201,21 @@ class SalesRepository internal constructor(
             val customerId: Long? = existingCustomer?.long("id")
                 ?: customerToCreate?.let { db.insert("Customer", mapOf("name" to it)) }
 
+//            val txnId = db.insert(
+//                "StoreTransaction",
+//                mapOf(
+//                    "type" to "SALE",
+//                    "customerId" to customerId,
+//                    "discount" to discount,
+//                    "totalAmount" to total,
+//                    "amountPaid" to amountPaid,
+//                    "source" to req.source.name,
+//                    "notes" to req.notes.clean(),
+//                ),
+//            )
             val txnId = db.insert(
                 "StoreTransaction",
-                mapOf(
+                linkedMapOf<String, Any?>(
                     "type" to "SALE",
                     "customerId" to customerId,
                     "discount" to discount,
@@ -201,7 +223,9 @@ class SalesRepository internal constructor(
                     "amountPaid" to amountPaid,
                     "source" to req.source.name,
                     "notes" to req.notes.clean(),
-                ),
+                ).apply {
+                    timestamp?.let { put("timestamp", it) }
+                },
             )
             db.updateById("StoreTransaction", txnId, mapOf("receiptNo" to receiptNumber(txnId)))
 

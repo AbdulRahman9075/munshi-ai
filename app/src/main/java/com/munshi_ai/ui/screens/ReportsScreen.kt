@@ -192,6 +192,29 @@ fun ReportsScreen(repo: MunshiRepository, nav: AppNavigator, exporter: ReportExp
             )
         }
         item {
+            SurfaceCard(
+                Modifier.padding(horizontal = 16.dp),
+                onClick = { nav.push(Route(Routes.ANALYTICS)) },
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Business analytics", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Sales forecast, best and worst sellers, stock advice",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text("Open", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        item {
             SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionHeader("Date range", subtitle = "All figures below follow this range")
