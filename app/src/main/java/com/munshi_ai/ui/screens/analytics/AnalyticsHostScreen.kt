@@ -83,7 +83,7 @@ fun AnalyticsHostScreen(repo: MunshiRepository, nav: AppNavigator, store: Analyt
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(AnalyticsTab.entries.filter { it != AnalyticsTab.ADVICE }) { option ->
+            items(AnalyticsTab.entries) { option ->
                 FilterChip(
                     selected = option == tab,
                     onClick = { tabName = option.name },

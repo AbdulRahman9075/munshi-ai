@@ -1,6 +1,7 @@
 package com.munshi_ai.command
 
 import android.os.SystemClock
+import com.munshi_ai.data.db.userFacingError
 import com.munshi_ai.data.repository.AiLogEntry
 import com.munshi_ai.data.repository.AiLogRepository
 import com.munshi_ai.data.repository.AiLogStatus
@@ -89,12 +90,36 @@ class CommandController(
         if (commands.isEmpty()) return CommandControllerResult.NoAction
 
         val completed = ArrayList<CommandExecution>()
-        for (command in commands) {
+        var index = 0
+        while (index < commands.size) {
+            val command = commands[index]
+            val saleGroup: List<Command.MakeSale>
+            if (command is Command.MakeSale) {
+                val grouped = ArrayList<Command.MakeSale>()
+                var next = index
+                while (next < commands.size) {
+                    val candidate = commands[next] as? Command.MakeSale ?: break
+                    if (candidate.customer != command.customer) break
+                    grouped += candidate
+                    next++
+                }
+                saleGroup = grouped
+            } else {
+                saleGroup = emptyList()
+            }
+
             val result: RepoResult<Any?> = try {
-                execute(command)
+                if (saleGroup.isNotEmpty()) {
+                    repository.makeSale(
+                        saleGroup.map { MakeSaleItem(it.product, it.quantity, it.unit) },
+                        saleGroup.first().customer,
+                    )
+                } else {
+                    execute(command)
+                }
             } catch (e: Exception) {
                 return CommandControllerResult.Failure.ExecutionFailed(
-                    message = "Command '${command.name}' failed: ${e.message ?: "unknown error"}",
+                    message = "Command '${command.name}' failed: ${userFacingError(e, "The action could not be completed.")}",
                     failedCommand = command.name,
                     error = RepoError.DATABASE_ERROR,
                     candidates = emptyList(),
@@ -111,6 +136,7 @@ class CommandController(
                     completed = completed.toList(),
                 )
             }
+            index += if (saleGroup.isNotEmpty()) saleGroup.size else 1
         }
         return CommandControllerResult.Success(completed.toList())
     }

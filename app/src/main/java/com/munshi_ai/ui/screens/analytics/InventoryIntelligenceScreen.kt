@@ -130,8 +130,8 @@ fun InventoryIntelligenceScreen(nav: AppNavigator, store: AnalyticsStore, onRefr
             }
             item {
                 Text(
-                    "As of " + formatDay(inventory.asOfDate) + ". Assumes delivery takes " + inventory.leadTimeDays +
-                        " days, you restock every " + inventory.reviewPeriodDays + " days, and you want a " +
+                    "As of " + formatDay(inventory.asOfDate) + ". Uses a " + inventory.reviewPeriodDays +
+                        "-day review period and a " +
                         Math.round(inventory.serviceLevel * 100) + "% chance of not running out.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -268,7 +268,6 @@ private fun InventoryItemCard(item: ReplenishmentItem, subtitle: Subtitle, onOpe
                 DetailLine("Recommended order", formatQuantity(item.recommendedOrderQuantity) + " " + item.unit, bold = true)
                 DetailLine("Order up to", formatQuantity(item.orderUpToLevel) + " " + item.unit)
                 DetailLine("Days of stock left", item.daysOfCover?.let { formatQuantity(it) } ?: "No sales to measure")
-                DetailLine("Delivery time", item.leadTimeDays.toString() + " days")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Forecast confidence", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ConfidenceChip(item.confidence)

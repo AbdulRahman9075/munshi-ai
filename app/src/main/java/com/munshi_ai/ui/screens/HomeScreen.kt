@@ -44,6 +44,7 @@ import com.munshi_ai.data.repository.DailySales
 import com.munshi_ai.data.repository.DashboardSummary
 import com.munshi_ai.data.repository.InventoryValuation
 import com.munshi_ai.data.repository.MunshiRepository
+import com.munshi_ai.data.db.userFacingError
 import com.munshi_ai.data.repository.ProductInfo
 import com.munshi_ai.data.repository.ProductSalesRow
 import com.munshi_ai.data.repository.PurchaseSummary
@@ -140,7 +141,7 @@ fun HomeScreen(repo: MunshiRepository, nav: AppNavigator) {
         try {
             data = withContext(Dispatchers.IO) { loadHome(repo, selectedPeriod) }
         } catch (e: Exception) {
-            error = e.message ?: "Could not load the dashboard."
+            error = userFacingError(e, "Could not load the dashboard.")
         }
     }
 

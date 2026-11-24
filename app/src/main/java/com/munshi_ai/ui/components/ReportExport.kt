@@ -12,11 +12,7 @@ data class ReportExportRequest(
     val toDate: String,
 )
 
-/**
- * The hook for real export. The Reports page only collects the request; it does not create files.
- * To add export later, implement this interface (write the PDF or Excel file from the same repository data)
- * and pass it to ReportsScreen(exporter = ...). While no exporter is connected the page says so honestly.
- */
+/** Optional override for applications that want to handle Reports page exports themselves. */
 fun interface ReportExporter {
     fun export(request: ReportExportRequest)
 }

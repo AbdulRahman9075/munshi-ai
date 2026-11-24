@@ -1,6 +1,7 @@
 package com.munshi_ai.data.repository
 
 import android.database.sqlite.SQLiteException
+import com.munshi_ai.data.db.userFacingError
 
 enum class RepoError {
     INVALID_INPUT,
@@ -49,5 +50,5 @@ internal inline fun <T> guarded(block: () -> RepoResult<T>): RepoResult<T> =
     try {
         block()
     } catch (e: SQLiteException) {
-        fail(RepoError.DATABASE_ERROR, e.message ?: "Database error")
+        fail(RepoError.DATABASE_ERROR, userFacingError(e, "The database could not save this record."))
     }

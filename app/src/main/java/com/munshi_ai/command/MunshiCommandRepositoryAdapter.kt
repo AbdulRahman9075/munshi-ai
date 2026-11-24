@@ -34,15 +34,27 @@ class MunshiCommandRepositoryAdapter(
     private val saleWithCustomerIsCredit: Boolean = true,
 ) : CommandRepositoryAdapter {
 
-    override fun makeSale(product: String, quantity: Double, unit: String, customer: String?): RepoResult<Any?> {
-        val stock = when (val r = repo.inventory.checkStock(ProductRef(name = product))) {
-            is RepoResult.Success -> r.data
-            is RepoResult.Failure -> return r
+    override fun makeSale(product: String, quantity: Double, unit: String, customer: String?): RepoResult<Any?> =
+        makeSale(listOf(MakeSaleItem(product, quantity, unit)), customer)
+
+    override fun makeSale(items: List<MakeSaleItem>, customer: String?): RepoResult<Any?> {
+        if (items.isEmpty()) {
+            return RepoResult.Failure(RepoError.INVALID_INPUT, "A sale needs at least one item.")
         }
-        val qty = UnitConverter.convert(quantity, unit, stock.unit) ?: return unitMismatch(stock.name, stock.unit, unit)
+
+        val saleItems = ArrayList<SaleItemInput>(items.size)
+        for (item in items) {
+            val stock = when (val result = repo.inventory.checkStock(ProductRef(name = item.product))) {
+                is RepoResult.Success -> result.data
+                is RepoResult.Failure -> return result
+            }
+            val qty = UnitConverter.convert(item.quantity, item.unit, stock.unit)
+                ?: return unitMismatch(stock.name, stock.unit, item.unit)
+            saleItems += SaleItemInput(ProductRef(id = stock.productId), qty)
+        }
 
         val request = SaleRequest(
-            items = listOf(SaleItemInput(ProductRef(id = stock.productId), qty)),
+            items = saleItems,
             customer = customer?.let { CustomerRef(name = it) },
             source = source,
         )

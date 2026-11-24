@@ -2,6 +2,7 @@ package com.munshi_ai.data.repository
 
 import android.content.Context
 import com.munshi_ai.data.db.MunshiDatabase
+import com.munshi_ai.financial.FinancialStatementsRepository
 
 /**
  * Single entry point to the repository layer.
@@ -38,6 +39,7 @@ class MunshiRepository(db: MunshiDatabase) {
     val reports = ReportRepository(db, ledger)
     val aiLog = AiLogRepository(db)
     val summaries = SummaryRepository(db)
+    val financialStatements = FinancialStatementsRepository(db)
 
     companion object {
         @Volatile private var instance: MunshiRepository? = null

@@ -12,6 +12,18 @@ interface CommandRepositoryAdapter {
     /** [customer] null = cash sale. */
     fun makeSale(product: String, quantity: Double, unit: String, customer: String?): RepoResult<Any?>
 
+    /** Saves several products for the same customer as one transaction. */
+    fun makeSale(items: List<MakeSaleItem>, customer: String?): RepoResult<Any?> =
+        if (items.size == 1) {
+            val item = items.single()
+            makeSale(item.product, item.quantity, item.unit, customer)
+        } else {
+            RepoResult.Failure(
+                com.munshi_ai.data.repository.RepoError.INVALID_INPUT,
+                "This command adapter does not support multi-product sales.",
+            )
+        }
+
     /** Creates a new product with an opening stock of [quantity]. */
     fun addProduct(product: String, unit: String, sellPrice: Double, costPrice: Double, quantity: Double): RepoResult<Any?>
 
@@ -25,3 +37,5 @@ interface CommandRepositoryAdapter {
 
     fun salesReport(period: String): RepoResult<Any?>
 }
+
+data class MakeSaleItem(val product: String, val quantity: Double, val unit: String)

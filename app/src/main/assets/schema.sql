@@ -204,6 +204,31 @@ CREATE TABLE IF NOT EXISTS AiCommandLog (
 );
 CREATE INDEX IF NOT EXISTS idx_ailog_intent ON AiCommandLog(parsedIntent, status);
 
+-- ---------------------------------------------------------------------
+-- Financial statement records (module-owned; kept in this asset so upgrades
+-- and new installations share the same table definitions).
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ShopExpense (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    expenseDate   TEXT NOT NULL,
+    category      TEXT NOT NULL,
+    description   TEXT NOT NULL,
+    amount        REAL NOT NULL CHECK (amount > 0),
+    paymentMethod TEXT NOT NULL CHECK (paymentMethod IN ('CASH','BANK','OTHER'))
+);
+CREATE INDEX IF NOT EXISTS idx_shopexpense_date ON ShopExpense(expenseDate);
+
+CREATE TABLE IF NOT EXISTS ShopAsset (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT NOT NULL,
+    purchaseDate     TEXT NOT NULL,
+    cost             REAL NOT NULL CHECK (cost > 0),
+    residualValue    REAL NOT NULL DEFAULT 0 CHECK (residualValue >= 0 AND residualValue <= cost),
+    usefulLifeMonths INTEGER NOT NULL CHECK (usefulLifeMonths > 0),
+    paymentMethod    TEXT NOT NULL CHECK (paymentMethod IN ('CASH','BANK','OTHER'))
+);
+CREATE INDEX IF NOT EXISTS idx_shopasset_purchase_date ON ShopAsset(purchaseDate);
+
 -- =====================================================================
 -- TRIGGERS (dropped + recreated so upgrades pick up fixes)
 -- =====================================================================

@@ -58,13 +58,11 @@ private enum class RankScope(val label: String) {
 
 private enum class RankBy(val label: String) {
     REVENUE("By revenue"),
-    QUANTITY("By quantity sold"),
     PROFIT("By gross profit"),
 }
 
 private fun RankedLists.pick(by: RankBy): List<PerformanceItem> = when (by) {
     RankBy.REVENUE -> byRevenue
-    RankBy.QUANTITY -> byQuantity
     RankBy.PROFIT -> byGrossProfit
 }
 
@@ -77,8 +75,8 @@ private fun movementLabel(movement: MovementClass): String = when (movement) {
 
 /**
  * Page 3, Product and category performance. Backend call used (through AnalyticsStore): performance().
- * Lists shown: bestProducts / worstProducts / bestCategories / worstCategories (each with byRevenue, byQuantity,
- * byGrossProfit), slowMovingProducts, decliningProducts, decliningCategories, abcXyzProducts, abcXyzCategories.
+ * Lists shown: bestProducts / worstProducts / bestCategories / worstCategories (by revenue and gross profit),
+ * slowMovingProducts, decliningProducts, decliningCategories, abcXyzProducts, abcXyzCategories.
  * Performance uses complete days up to yesterday; today's sales are not included.
  */
 @Composable
@@ -90,8 +88,10 @@ fun PerformanceScreen(nav: AppNavigator, store: AnalyticsStore, onRefresh: () ->
     var detailIsCategory by remember { mutableStateOf(false) }
     var cell by remember { mutableStateOf<AbcXyzCell?>(null) }
     val scope = RankScope.valueOf(scopeName)
-    val rankBy = RankBy.valueOf(rankName)
+    val requestedRank = RankBy.valueOf(rankName)
     val isCategory = scope == RankScope.CATEGORIES
+    val availableRanks = RankBy.entries
+    val rankBy = requestedRank.takeIf { it in availableRanks } ?: RankBy.REVENUE
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -109,7 +109,7 @@ fun PerformanceScreen(nav: AppNavigator, store: AnalyticsStore, onRefresh: () ->
                                     ". Today's sales are not included.",
                             )
                             ChipChoice(RankScope.entries.toList(), scope, { it.label }, { scopeName = it.name })
-                            ChipChoice(RankBy.entries.toList(), rankBy, { it.label }, { rankName = it.name })
+                            ChipChoice(availableRanks, rankBy, { it.label }, { rankName = it.name })
                         }
                     }
                     val best = (if (isCategory) report.bestCategories else report.bestProducts).pick(rankBy)
@@ -230,7 +230,6 @@ private fun RankingCard(
 private fun PerformanceRow(rank: Int, item: PerformanceItem, rankBy: RankBy, symbol: String, onClick: () -> Unit) {
     val main = when (rankBy) {
         RankBy.REVENUE -> formatMoney(symbol, item.revenue)
-        RankBy.QUANTITY -> formatQuantity(item.quantity) + (item.unit?.let { " $it" } ?: "")
         RankBy.PROFIT -> formatMoney(symbol, item.grossProfit)
     }
     Row(
@@ -257,7 +256,7 @@ private fun PerformanceRow(rank: Int, item: PerformanceItem, rankBy: RankBy, sym
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(main, fontWeight = FontWeight.Bold)
-            GrowthText(item.quantityGrowthPercent)
+            GrowthText(item.revenueGrowthPercent)
         }
     }
 }
@@ -280,18 +279,20 @@ private fun PerformanceDetailDialog(
             ) {
                 if (item.categoryName != null) DetailLine("Category", item.categoryName)
                 DetailLine("Revenue", formatMoney(symbol, item.revenue))
-                DetailLine("Quantity sold", formatQuantity(item.quantity) + (item.unit?.let { " $it" } ?: ""))
+                if (item.quantity != null) DetailLine("Quantity sold", formatQuantity(item.quantity) + (item.unit?.let { " $it" } ?: ""))
                 DetailLine("Gross profit", formatMoney(symbol, item.grossProfit))
                 DetailLine("Profit margin", item.marginPercent?.let { formatPercent(it) } ?: "Not available")
                 DetailLine("Share of revenue", formatPercent(item.revenueSharePercent))
                 DetailLine("Share of profit", formatPercent(item.profitSharePercent))
                 DetailLine("Days with a sale", item.salesDays.toString())
                 DetailLine("Sales frequency", formatFraction(item.salesFrequency) + " of recent days")
-                DetailLine("Recent units", formatQuantity(item.recentQuantity))
-                DetailLine("Previous units", formatQuantity(item.previousQuantity))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Quantity trend", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    GrowthText(item.quantityGrowthPercent)
+                if (item.quantity != null) {
+                    DetailLine("Recent units", formatQuantity(item.recentQuantity ?: 0.0))
+                    DetailLine("Previous units", formatQuantity(item.previousQuantity ?: 0.0))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Quantity trend", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        GrowthText(item.quantityGrowthPercent)
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Revenue trend", color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,5 +1,10 @@
 package com.munshi_ai.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.munshi_ai.data.db.userFacingError
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +49,8 @@ import com.munshi_ai.data.repository.MunshiRepository
 import com.munshi_ai.data.repository.ProductSalesRow
 import com.munshi_ai.data.repository.PurchaseSummary
 import com.munshi_ai.data.repository.SalesSummary
+import com.munshi_ai.financial.FinancialStatementBundle
+import com.munshi_ai.financial.FinancialStatementExporter
 import com.munshi_ai.ui.common.DateRanges
 import com.munshi_ai.ui.common.LocalAppConfig
 import com.munshi_ai.ui.common.NearEndEffect
@@ -54,7 +62,6 @@ import com.munshi_ai.ui.common.formatQuantity
 import com.munshi_ai.ui.common.weekdayLabel
 import com.munshi_ai.ui.components.AppHeader
 import com.munshi_ai.ui.components.BarChart
-import com.munshi_ai.ui.components.ChipKind
 import com.munshi_ai.ui.components.CustomerRow
 import com.munshi_ai.ui.components.DonutChart
 import com.munshi_ai.ui.components.DonutPart
@@ -64,7 +71,6 @@ import com.munshi_ai.ui.components.ExportFormat
 import com.munshi_ai.ui.components.InfoDialog
 import com.munshi_ai.ui.components.LegendDot
 import com.munshi_ai.ui.components.LoadingBox
-import com.munshi_ai.ui.components.NoticeCard
 import com.munshi_ai.ui.components.RankedBars
 import com.munshi_ai.ui.components.RankedItem
 import com.munshi_ai.ui.components.ReportExportRequest
@@ -79,6 +85,7 @@ import com.munshi_ai.ui.navigation.Route
 import com.munshi_ai.ui.navigation.Routes
 import com.munshi_ai.ui.theme.extra
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class ReportRange(val label: String) {
@@ -98,6 +105,7 @@ private data class ReportData(
     val chartDays: List<DailySales>,
     val topProducts: List<ProductSalesRow>,
     val valuation: InventoryValuation,
+    val financial: FinancialStatementBundle,
     val totalOutstanding: Double,
     val customersOwing: Long,
     val lowStockCount: Long,
@@ -123,6 +131,7 @@ private fun loadReport(repo: MunshiRepository, from: String, to: String): Report
         chartDays = chartDays,
         topProducts = repo.reports.topProducts(from, to, 20),
         valuation = repo.summaries.inventoryValuation(),
+        financial = repo.financialStatements.statements(from, to),
         totalOutstanding = dashboard.totalOutstanding,
         customersOwing = dashboard.customersOwing,
         lowStockCount = dashboard.lowStockCount,
@@ -130,8 +139,7 @@ private fun loadReport(repo: MunshiRepository, from: String, to: String): Report
 }
 
 /**
- * Reports for a date range, read from the database. The export buttons are UI only: they hand the request to
- * [exporter] when one is connected; otherwise they say that nothing was exported.
+ * Reports for a date range, read from the database. A combined file is created through Android's document picker.
  */
 @Composable
 fun ReportsScreen(repo: MunshiRepository, nav: AppNavigator, exporter: ReportExporter? = null) {
@@ -148,6 +156,52 @@ fun ReportsScreen(repo: MunshiRepository, nav: AppNavigator, exporter: ReportExp
     var data by remember { mutableStateOf<ReportData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var exportNotice by remember { mutableStateOf<String?>(null) }
+    var exportRequest by remember { mutableStateOf<ReportExportRequest?>(null) }
+    val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
+
+    fun finishExport(uri: Uri?, format: ExportFormat) {
+        val request = exportRequest
+        exportRequest = null
+        if (uri == null || request == null) return
+        exportScope.launch {
+            try {
+                val statements = withContext(Dispatchers.IO) {
+                    repo.financialStatements.statements(request.fromDate, request.toDate)
+                }
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Could not open the selected file")
+                    output.use {
+                        if (format == ExportFormat.PDF) FinancialStatementExporter.writePdf(it, statements, symbol)
+                        else FinancialStatementExporter.writeExcel(it, statements, symbol)
+                    }
+                }
+                exportNotice = "${format.label} financial reports saved."
+            } catch (e: Exception) {
+                exportNotice = userFacingError(e, "Could not create the ${format.label} report.")
+            }
+        }
+    }
+
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        finishExport(uri, ExportFormat.PDF)
+    }
+    val excelLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    ) { uri -> finishExport(uri, ExportFormat.EXCEL) }
+
+    fun launchExport(format: ExportFormat, fromDate: String, toDate: String) {
+        val request = ReportExportRequest(format, fromDate, toDate)
+        if (exporter != null) {
+            exporter.export(request)
+        } else {
+            exportRequest = request
+            val fileName = "MunshiAI_Financial_Reports_${fromDate}_$toDate" +
+                if (format == ExportFormat.PDF) ".pdf" else ".xlsx"
+            if (format == ExportFormat.PDF) pdfLauncher.launch(fileName) else excelLauncher.launch(fileName)
+        }
+    }
 
     val from: String
     val to: String
@@ -164,7 +218,7 @@ fun ReportsScreen(repo: MunshiRepository, nav: AppNavigator, exporter: ReportExp
         try {
             data = withContext(Dispatchers.IO) { loadReport(repo, from, to) }
         } catch (e: Exception) {
-            error = e.message ?: "Could not load the report."
+            error = userFacingError(e, "Could not load the report.")
         }
     }
 
@@ -315,12 +369,16 @@ fun ReportsScreen(repo: MunshiRepository, nav: AppNavigator, exporter: ReportExp
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    NoticeCard(
-                        title = "Expenses",
-                        message = "Shop expenses are not recorded in the app yet, so they are not part of these reports.",
-                        kind = ChipKind.NEUTRAL,
-                    )
                 }
+            }
+            item {
+                FinancialRecordsSection(
+                    repo = repo,
+                    bundle = current.financial,
+                    toDate = current.to,
+                    symbol = symbol,
+                    onSaved = { refreshKey++ },
+                )
             }
             item {
                 SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
@@ -451,23 +509,19 @@ fun ReportsScreen(repo: MunshiRepository, nav: AppNavigator, exporter: ReportExp
             item {
                 SurfaceCard(Modifier.padding(horizontal = 16.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionHeader("Export financial statement", subtitle = "For the date range above")
+                        SectionHeader("Export financial reports", subtitle = "For the date range above")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExportFormat.entries.forEach { format ->
                                 OutlinedButton(
                                     onClick = {
-                                        if (exporter == null) {
-                                            exportNotice = "Export to ${format.label} is not connected yet, so no file was created."
-                                        } else {
-                                            exporter.export(ReportExportRequest(format, current.from, current.to))
-                                        }
+                                        launchExport(format, current.from, current.to)
                                     },
                                     modifier = Modifier.weight(1f),
                                 ) { Text("Export ${format.label}") }
                             }
                         }
                         Text(
-                            "The export buttons are ready for a future update. Right now they do not create any file.",
+                            "One PDF contains all three statements and supporting registers. Excel saves them in one workbook with separate sheets.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -478,7 +532,7 @@ fun ReportsScreen(repo: MunshiRepository, nav: AppNavigator, exporter: ReportExp
     }
 
     exportNotice?.let { message ->
-        InfoDialog(title = "Export not available", message = message, onDismiss = { exportNotice = null })
+        InfoDialog(title = "Financial report", message = message, onDismiss = { exportNotice = null })
     }
 }
 

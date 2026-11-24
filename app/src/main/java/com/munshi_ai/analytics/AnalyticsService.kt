@@ -1,5 +1,6 @@
 package com.munshi_ai.analytics
 
+import com.munshi_ai.data.db.userFacingError
 import com.munshi_ai.data.db.MunshiDatabase
 import kotlin.math.max
 
@@ -26,12 +27,12 @@ class AnalyticsService(
 
     // ================================================================ 1. sales forecast
 
-    /** Whole-shop expected quantity, revenue and gross profit for [period], with charts and a weekly/monthly breakdown. */
+    /** Whole-shop expected revenue and gross profit for [period], with charts and a weekly/monthly breakdown. */
     fun salesForecast(period: ForecastPeriod = ForecastPeriod.NextWeek): AnalyticsResult<SalesForecast> = guarded {
         ForecastBuilder.shop(source.loadHistory(), period, config)
     }
 
-    /** Expected demand, revenue and profit of one product. Sparse sellers use Croston/SBA, see [DemandForecast.method]. */
+    /** Expected revenue and profit of one product, modeled directly from its monetary history. */
     fun productForecast(productId: Long, period: ForecastPeriod = ForecastPeriod.NextMonth): AnalyticsResult<DemandForecast> = guarded {
         val product = source.loadProducts().firstOrNull { it.id == productId }
             ?: throw AnalyticsException(AnalyticsError.NOT_FOUND, "Product $productId not found")
@@ -44,21 +45,19 @@ class AnalyticsService(
             target = TargetType.PRODUCT,
             id = product.id,
             name = product.name,
-            unit = product.unit,
-            qtyFull = slice(h.qtyOf(product.id)),
             revFull = slice(h.revenueOf(product.id)),
             profFull = slice(h.profitOf(product.id)),
+            quantityFull = slice(h.qtyOf(product.id)),
+            quantityUnit = product.unit,
             endDay = h.dayOf(max(last, 0)),
             today = h.today,
             period = period,
             cfg = config,
             historyCap = ForecastBuilder.HISTORY_CAP_SINGLE,
-            fallbackUnitRevenue = product.sellingPrice,
-            fallbackUnitProfit = product.sellingPrice - product.costPrice,
         )
     }
 
-    /** Expected demand of a category (its products' units added together, so mixed units) with revenue and profit. */
+    /** Expected revenue and profit for a category, modeled directly from the category's monetary history. */
     fun categoryForecast(categoryId: Long, period: ForecastPeriod = ForecastPeriod.NextMonth): AnalyticsResult<DemandForecast> = guarded {
         val name = source.categoryName(categoryId)
             ?: throw AnalyticsException(AnalyticsError.NOT_FOUND, "Category $categoryId not found")
@@ -76,13 +75,10 @@ class AnalyticsService(
             }
             return out
         }
-        val active = members.filter { it.isActive }.ifEmpty { members }
         ForecastBuilder.demand(
             target = TargetType.CATEGORY,
             id = categoryId,
             name = name,
-            unit = null,
-            qtyFull = total { h.qtyOf(it.id) },
             revFull = total { h.revenueOf(it.id) },
             profFull = total { h.profitOf(it.id) },
             endDay = h.dayOf(max(last, 0)),
@@ -90,8 +86,6 @@ class AnalyticsService(
             period = period,
             cfg = config,
             historyCap = ForecastBuilder.HISTORY_CAP_SINGLE,
-            fallbackUnitRevenue = if (active.isEmpty()) 0.0 else active.map { it.sellingPrice }.average(),
-            fallbackUnitProfit = if (active.isEmpty()) 0.0 else active.map { it.sellingPrice - it.costPrice }.average(),
         )
     }
 
@@ -149,7 +143,7 @@ class AnalyticsService(
     } catch (e: AnalyticsException) {
         AnalyticsResult.Failure(e.error, e.message ?: e.error.name)
     } catch (e: Exception) {
-        AnalyticsResult.Failure(AnalyticsError.DATABASE_ERROR, "Analytics failed: ${e.message ?: e.javaClass.simpleName}")
+        AnalyticsResult.Failure(AnalyticsError.DATABASE_ERROR, userFacingError(e, "Analytics could not be calculated. Please try again."))
     }
 }
 
@@ -162,13 +156,10 @@ internal object RecommendationBuilder {
             id = item.id,
             name = item.name,
             isCategory = isCategory,
-            recentQuantity = item.recentQuantity,
-            previousQuantity = item.previousQuantity,
-            quantityGrowthPercent = item.quantityGrowthPercent ?: 0.0,
             revenueGrowthPercent = item.revenueGrowthPercent,
         )
         return (perf.decliningProducts.map { alert(it, false) } + perf.decliningCategories.map { alert(it, true) })
-            .sortedBy { it.quantityGrowthPercent }
+            .sortedBy { it.revenueGrowthPercent }
     }
 
     /**

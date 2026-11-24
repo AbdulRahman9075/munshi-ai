@@ -73,9 +73,11 @@ import kotlin.random.Random
 
 object TransactionSeeder {
 
-    private const val SALES_COUNT = 50
+    private const val SALES_COUNT = 600
     private const val PAYMENT_COUNT = 50
-    private const val DATE_RANGE_DAYS = 30
+    private const val DATE_RANGE_DAYS = 180
+    private const val MIN_PRODUCTS_PER_RECEIPT = 2
+    private const val MAX_PRODUCTS_PER_RECEIPT = 8
 
     private val quantities = listOf(1.0, 2.0, 3.0, 1.0, 2.0)
 
@@ -85,7 +87,7 @@ object TransactionSeeder {
         val products = repo.products.listProducts()
         val customers = repo.customers.listCustomers()
 
-        if (products.isEmpty() || customers.isEmpty()) return
+        if (products.size < 2 || customers.isEmpty()) return
 
         val now = System.currentTimeMillis()
         val start = now - DATE_RANGE_DAYS * 24L * 60 * 60 * 1000
@@ -103,17 +105,19 @@ object TransactionSeeder {
         }
 
         for (i in 0 until SALES_COUNT) {
-            val product = products[i % products.size]
             val customer = customers[i % customers.size]
-            val qty = quantities[i % quantities.size]
-
-            val item = SaleItemInput(
-                product = ProductRef(id = product.id),
-                quantity = qty
-            )
+            val productCountRange = MAX_PRODUCTS_PER_RECEIPT - MIN_PRODUCTS_PER_RECEIPT + 1
+            val itemCount = MIN_PRODUCTS_PER_RECEIPT + (i % productCountRange)
+            val items = (0 until itemCount).map { offset ->
+                val product = products[(i + offset) % products.size]
+                SaleItemInput(
+                    product = ProductRef(id = product.id),
+                    quantity = quantities[(i + offset) % quantities.size],
+                )
+            }
 
             val request = SaleRequest(
-                items = listOf(item),
+                items = items,
                 customer = CustomerRef(id = customer.id),
                 source = InputSource.MANUAL
             )

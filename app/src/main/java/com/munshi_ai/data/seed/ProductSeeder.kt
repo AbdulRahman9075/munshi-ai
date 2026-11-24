@@ -43,6 +43,16 @@ object ProductSeeder {
         Sample("Pen", "pcs", 30.0, 20.0, 10.0, 50.0, "Stationery", listOf("pen", "khari")),
         Sample("Cigarettes", "packet", 350.0, 320.0, 5.0, 20.0, "Tobacco", listOf("cigarette", "smoke")),
         Sample("Detergent", "packet", 280.0, 240.0, 4.0, 18.0, "Household", listOf("detergent", "surf")),
+        Sample("Bread Loaf", "pcs", 100.0, 70.0, 10.0, 100.0, "Bakery", listOf("bread", "loaf")),
+        Sample("Butter", "pack", 280.0, 240.0, 8.0, 100.0, "Dairy", listOf("butter")),
+        Sample("Crackers Pack", "packet", 100.0, 75.0, 10.0, 100.0, "Snacks", listOf("crackers")),
+        Sample("Dish Soap", "bottle", 220.0, 175.0, 5.0, 100.0, "Household", listOf("dish soap")),
+        Sample("Frozen Peas", "pack", 180.0, 140.0, 5.0, 100.0, "Frozen", listOf("peas", "frozen peas")),
+        Sample("Hand Wash", "bottle", 260.0, 210.0, 5.0, 100.0, "Personal Care", listOf("hand wash")),
+        Sample("Juice Box", "box", 90.0, 65.0, 10.0, 100.0, "Beverages", listOf("juice")),
+        Sample("Lentils", "kg", 300.0, 260.0, 5.0, 100.0, "Grocery", listOf("daal", "lentils")),
+        Sample("Lighter", "pcs", 120.0, 80.0, 5.0, 100.0, "Tobacco", listOf("lighter")),
+        Sample("Tomatoes", "kg", 160.0, 120.0, 5.0, 100.0, "Produce", listOf("tomato", "tomatoes")),
     )
 
     fun seedIfEmpty(repo: MunshiRepository) {

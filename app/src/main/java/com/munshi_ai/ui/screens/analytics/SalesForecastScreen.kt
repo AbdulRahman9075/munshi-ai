@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.munshi_ai.analytics.ChartPoint
 import com.munshi_ai.analytics.DemandForecast
 import com.munshi_ai.analytics.ForecastPeriod
 import com.munshi_ai.analytics.SalesForecast
@@ -55,10 +54,10 @@ private enum class PeriodChoice(val label: String) {
     CUSTOM("Custom dates"),
 }
 
-private enum class ShopMetric(val label: String) {
+private enum class ForecastMetric(val label: String) {
     REVENUE("Revenue"),
     PROFIT("Gross profit"),
-//    QUANTITY("Quantity"),
+    QUANTITY("Quantity sold"),
 }
 
 private sealed interface ForecastView {
@@ -73,30 +72,6 @@ private fun <A, B> Load<A>.mapTo(transform: (A) -> B): Load<B> = when (this) {
     is Load.Loading -> Load.Loading
 }
 
-private data class QuantityBucket(val label: String, val quantity: Double)
-
-/**
- * Same split the backend uses for the shop: single days up to 14 days, 7-day weeks up to 92 days, months beyond.
- * Product and category forecasts come as a daily series, so their expected quantities are added up per slice here.
- * (Only the backend's own forecast values are added; nothing is predicted in the app.)
- */
-private fun bucketQuantities(series: List<ChartPoint>, days: Int): List<QuantityBucket> {
-    val future = series.filter { it.forecast != null }
-    if (future.isEmpty()) return emptyList()
-    return when {
-        days <= 14 -> future.map { QuantityBucket(formatDay(it.date), it.forecast ?: 0.0) }
-        days <= 92 -> future.chunked(7).mapIndexed { index, chunk ->
-            QuantityBucket(
-                "Week ${index + 1} (${formatDay(chunk.first().date)} to ${formatDay(chunk.last().date)})",
-                chunk.sumOf { it.forecast ?: 0.0 },
-            )
-        }
-        else -> future.groupBy { it.date.substring(0, 7) }.map { entry ->
-            QuantityBucket(entry.key, entry.value.sumOf { it.forecast ?: 0.0 })
-        }
-    }
-}
-
 /**
  * Page 2, Sales forecast. Backend calls used (through AnalyticsStore, which caches them):
  *  - salesForecast(period)               for "Whole shop"
@@ -108,7 +83,7 @@ fun SalesForecastScreen(repo: MunshiRepository, store: AnalyticsStore, onRefresh
     val symbol = LocalAppConfig.current.symbol
     var scopeName by rememberSaveable { mutableStateOf(ForecastScope.SHOP.name) }
     var periodName by rememberSaveable { mutableStateOf(PeriodChoice.WEEK.name) }
-    var metricName by rememberSaveable { mutableStateOf(ShopMetric.REVENUE.name) }
+    var metricName by rememberSaveable { mutableStateOf(ForecastMetric.REVENUE.name) }
     var customStart by rememberSaveable { mutableStateOf(DateRanges.today()) }
     var customEnd by rememberSaveable { mutableStateOf(DateRanges.daysAgo(-29)) }
     var appliedStart by rememberSaveable { mutableStateOf(DateRanges.today()) }
@@ -124,7 +99,7 @@ fun SalesForecastScreen(repo: MunshiRepository, store: AnalyticsStore, onRefresh
 
     val scope = ForecastScope.valueOf(scopeName)
     val periodChoice = PeriodChoice.valueOf(periodName)
-    val metric = ShopMetric.valueOf(metricName)
+    val metric = ForecastMetric.valueOf(metricName)
 
     val period: ForecastPeriod = when (periodChoice) {
         PeriodChoice.WEEK -> ForecastPeriod.NextWeek
@@ -235,7 +210,7 @@ fun SalesForecastScreen(repo: MunshiRepository, store: AnalyticsStore, onRefresh
                 LoadStateView(state, "Calculating the forecast", onRetry = { retry++ }) { view ->
                     when (view) {
                         is ForecastView.Shop -> ShopForecastContent(view.forecast, symbol, metric) { metricName = it.name }
-                        is ForecastView.Demand -> DemandForecastContent(view.forecast, symbol)
+                        is ForecastView.Demand -> DemandForecastContent(view.forecast, symbol, metric) { metricName = it.name }
                     }
                 }
             }
@@ -259,11 +234,10 @@ fun SalesForecastScreen(repo: MunshiRepository, store: AnalyticsStore, onRefresh
 private fun ShopForecastContent(
     forecast: SalesForecast,
     symbol: String,
-    metric: ShopMetric,
-    onMetric: (ShopMetric) -> Unit,
+    metric: ForecastMetric,
+    onMetric: (ForecastMetric) -> Unit,
 ) {
     val money: (Double) -> String = { formatMoney(symbol, it) }
-    val quantity: (Double) -> String = { formatQuantity(it) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "Whole shop · " + formatDay(forecast.startDate) + " to " + formatDay(forecast.endDate) + " (" + forecast.days + " days)",
@@ -274,25 +248,16 @@ private fun ShopForecastContent(
             RangeCard("Expected revenue", forecast.revenue, money, Modifier.weight(1f))
             RangeCard("Expected gross profit", forecast.grossProfit, money, Modifier.weight(1f))
         }
-//        RangeCard(
-//            title = "Expected quantity sold",
-//            estimate = forecast.quantity,
-//            format = quantity,
-//            caption = "Adds up every unit (kg, pieces, packets...), so use revenue and profit for money decisions.",
-//        )
-
         SurfaceCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader("Past sales and forecast", subtitle = "Solid line: what happened. Dashed line: what is expected.")
-                ChipChoice(ShopMetric.entries.toList(), metric, { it.label }, onMetric)
+                ChipChoice(ForecastMetric.entries.filter { it != ForecastMetric.QUANTITY }, metric.takeIf { it != ForecastMetric.QUANTITY } ?: ForecastMetric.REVENUE, { it.label }, onMetric)
                 ForecastChart(
                     points = when (metric) {
-                        ShopMetric.REVENUE -> forecast.revenueSeries
-                        ShopMetric.PROFIT -> forecast.grossProfitSeries
-//                        ShopMetric.QUANTITY -> forecast.quantitySeries
+                        ForecastMetric.REVENUE, ForecastMetric.QUANTITY -> forecast.revenueSeries
+                        ForecastMetric.PROFIT -> forecast.grossProfitSeries
                     },
-//                    valueFormat = if (metric == ShopMetric.QUANTITY) quantity else money,
-                      valueFormat = money,
+                    valueFormat = money,
                 )
             }
         }
@@ -308,7 +273,6 @@ private fun ShopForecastContent(
                         )
                         DetailLine("Revenue", money(bucket.revenue))
                         DetailLine("Gross profit", money(bucket.grossProfit))
-//                        DetailLine("Quantity", quantity(bucket.quantity))
                     }
                 }
             }
@@ -326,11 +290,13 @@ private fun ShopForecastContent(
 }
 
 @Composable
-private fun DemandForecastContent(forecast: DemandForecast, symbol: String) {
+private fun DemandForecastContent(
+    forecast: DemandForecast,
+    symbol: String,
+    metric: ForecastMetric,
+    onMetric: (ForecastMetric) -> Unit,
+) {
     val money: (Double) -> String = { formatMoney(symbol, it) }
-    val unit = forecast.unit?.let { " $it" } ?: ""
-    val quantity: (Double) -> String = { formatQuantity(it) + unit }
-    val buckets = bucketQuantities(forecast.series, forecast.days)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             (if (forecast.target == TargetType.CATEGORY) "Category " else "") + forecast.name + " · " +
@@ -338,35 +304,58 @@ private fun DemandForecastContent(forecast: DemandForecast, symbol: String) {
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
-//        RangeCard(
-//            title = "Expected quantity sold",
-//            estimate = forecast.quantity,
-//            format = quantity,
-//            caption = if (forecast.target == TargetType.CATEGORY) "Adds up the units of the products in this category." else null,
-//        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RangeCard("Expected revenue", forecast.revenue, money, Modifier.weight(1f))
             RangeCard("Expected gross profit", forecast.grossProfit, money, Modifier.weight(1f))
         }
+        if (forecast.target == TargetType.PRODUCT && forecast.quantity != null) {
+            RangeCard(
+                "Expected quantity sold",
+                forecast.quantity,
+                { formatQuantity(it) + (forecast.quantityUnit?.let { unit -> " $unit" } ?: "") },
+                Modifier.fillMaxWidth(),
+            )
+        }
         Text(
-            "Revenue and profit are estimates: the expected quantity multiplied by the recent revenue and profit per unit.",
+            "Revenue and gross profit are forecast independently from their monetary sales history.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         SurfaceCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader("Past sales and forecast", subtitle = "Quantity per day. Solid line: what happened. Dashed line: what is expected.")
-                ForecastChart(points = forecast.series, valueFormat = quantity)
-                DetailLine("Average expected per day", quantity(forecast.averageDailyDemand), bold = true)
+                SectionHeader("Past sales and forecast", subtitle = "Solid line: what happened. Dashed line: what is expected.")
+                val options = if (forecast.target == TargetType.PRODUCT) ForecastMetric.entries else ForecastMetric.entries.filter { it != ForecastMetric.QUANTITY }
+                val activeMetric = metric.takeIf { it in options } ?: ForecastMetric.REVENUE
+                ChipChoice(options, activeMetric, { it.label }, onMetric)
+                ForecastChart(
+                    points = when (activeMetric) {
+                        ForecastMetric.REVENUE -> forecast.revenueSeries
+                        ForecastMetric.PROFIT -> forecast.grossProfitSeries
+                        ForecastMetric.QUANTITY -> forecast.quantitySeries ?: forecast.revenueSeries
+                    },
+                    valueFormat = if (activeMetric == ForecastMetric.QUANTITY) {
+                        { value -> formatQuantity(value) + (forecast.quantityUnit?.let { " $it" } ?: "") }
+                    } else money,
+                )
             }
         }
 
-        if (buckets.isNotEmpty()) {
-            SurfaceCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SectionHeader(breakdownTitle(forecast.days), subtitle = "Expected quantity")
-                    buckets.forEach { bucket -> DetailLine(bucket.label, quantity(bucket.quantity)) }
+        SurfaceCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionHeader(breakdownTitle(forecast.days), subtitle = "Expected totals")
+                forecast.breakdown.forEach { bucket ->
+                    Column {
+                        Text(
+                            if (Regex("\\d{4}-\\d{2}-\\d{2}").matches(bucket.label)) formatDay(bucket.label) else bucket.label,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        DetailLine("Revenue", money(bucket.revenue))
+                        DetailLine("Gross profit", money(bucket.grossProfit))
+                        if (bucket.quantity != null) {
+                            DetailLine("Quantity sold", formatQuantity(bucket.quantity) + (forecast.quantityUnit?.let { " $it" } ?: ""))
+                        }
+                    }
                 }
             }
         }
@@ -377,21 +366,7 @@ private fun DemandForecastContent(forecast: DemandForecast, symbol: String) {
             confidenceText = confidenceHelp(forecast.confidence),
             historyDays = forecast.historyDays,
             notes = forecast.notes,
-            extra = {
-                DetailLine("Demand pattern", demandPatternLabel(forecast.demandPattern))
-                forecast.intermittent?.let { stats ->
-                    DetailLine("Average sale size", formatQuantity(stats.averageDemandSize) + unit)
-                    DetailLine("Days between sales", formatQuantity(stats.averageIntervalDays))
-                    DetailLine("Expected per day", formatQuantity(stats.expectedDemandPerDay) + unit)
-                    if (stats.usesSbaCorrection) {
-                        Text(
-                            "A correction (SBA) is applied so that rarely sold items are not over-forecast.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
+            extra = null,
         )
     }
 }

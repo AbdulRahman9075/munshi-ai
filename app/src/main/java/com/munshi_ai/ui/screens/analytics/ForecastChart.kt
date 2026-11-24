@@ -50,7 +50,7 @@ fun ForecastChart(
     val count = points.size
     val values = points.flatMap { listOfNotNull(it.actual, it.forecast, it.upper, it.lower) }
     val minValue = minOf(0.0, values.minOrNull() ?: 0.0)
-    val topValue = values.maxOrNull() ?: 1.0
+    val topValue = maxOf(0.0, values.maxOrNull() ?: 0.0)
     val maxValue = if (topValue <= minValue) minValue + 1.0 else topValue
     val firstForecast = points.indexOfFirst { it.forecast != null }
     val lastActual = points.indexOfLast { it.actual != null }
@@ -109,6 +109,7 @@ fun ForecastChart(
                 path.close()
                 drawPath(path, bandColor)
             }
+            drawLine(markerColor, Offset(0f, yOf(0.0)), Offset(size.width, yOf(0.0)), strokeWidth = 1.5.dp.toPx())
 
             // where the forecast starts
             if (firstForecast > 0) {

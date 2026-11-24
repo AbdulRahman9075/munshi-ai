@@ -22,18 +22,18 @@ internal object PerformanceAnalyzer {
         val unit: String?,
         val stock: Double?,
         val start: Int,
-        val qty: DoubleArray,
+        val qty: DoubleArray?,
         val rev: DoubleArray,
         val prof: DoubleArray,
     ) {
-        var quantity = 0.0
+        var quantity: Double? = if (qty != null) 0.0 else null
         var revenue = 0.0
         var profit = 0.0
         var salesDays = 0
         var frequency = 0.0
         var salesDays30 = 0
-        var recentQty = 0.0
-        var previousQty = 0.0
+        var recentQty: Double? = if (qty != null) 0.0 else null
+        var previousQty: Double? = if (qty != null) 0.0 else null
         var previousSalesDays = 0
         var qtyGrowth: Double? = null
         var revGrowth: Double? = null
@@ -72,16 +72,16 @@ internal object PerformanceAnalyzer {
         }
         for ((categoryId, members) in byCategory) {
             val len = h.size
-            val q = DoubleArray(len)
             val r = DoubleArray(len)
             val g = DoubleArray(len)
             var start = Int.MAX_VALUE
             for ((_, m) in members) {
-                for (i in 0 until len) { q[i] += m.qty[i]; r[i] += m.rev[i]; g[i] += m.prof[i] }
+                for (i in 0 until len) { r[i] += m.rev[i]; g[i] += m.prof[i] }
                 start = min(start, m.start)
             }
             val name = members.first().first.categoryName ?: "Uncategorized"
-            categoryRaws += Raw(categoryId, name, null, null, null, start, q, r, g)
+            // Categories combine different product units, so only monetary series are aggregated.
+            categoryRaws += Raw(categoryId, name, null, null, null, start, null, r, g)
         }
 
         for (raw in productRaws) measure(raw, end, windowStart, cfg)
@@ -105,11 +105,11 @@ internal object PerformanceAnalyzer {
 
         fun declining(pairs: List<Pair<Raw, PerformanceItem>>) = pairs
             .filter { (raw, item) ->
-                val g = item.quantityGrowthPercent
+                val g = item.revenueGrowthPercent
                 g != null && g <= cfg.decliningThresholdPercent && raw.previousSalesDays >= MIN_PREVIOUS_SALES_DAYS_FOR_DECLINE
             }
             .map { it.second }
-            .sortedBy { it.quantityGrowthPercent }
+            .sortedBy { it.revenueGrowthPercent }
 
         return PerformanceReport(
             fromDate = DateUtil.format(h.dayOf(windowStart)),
@@ -135,16 +135,21 @@ internal object PerformanceAnalyzer {
         raw.ageDays = max(0, end - raw.start + 1)
         val ws = max(windowStart, raw.start)
 
+        val qty = raw.qty
         for (i in ws..end) {
-            raw.quantity += raw.qty[i]
+            if (qty != null) raw.quantity = (raw.quantity ?: 0.0) + qty[i]
             raw.revenue += raw.rev[i]
             raw.profit += raw.prof[i]
-            if (raw.qty[i] > 0.0) raw.salesDays++
+            val sold = if (qty != null) qty[i] > 0.0 else raw.rev[i] > 0.0 || raw.prof[i] != 0.0
+            if (sold) raw.salesDays++
         }
 
         // frequency over the last 30 days (or the product's age when younger)
         val from30 = max(end - 29, raw.start)
-        for (i in from30..end) if (raw.qty[i] > 0.0) raw.salesDays30++
+        for (i in from30..end) {
+            val sold = if (qty != null) qty[i] > 0.0 else raw.rev[i] > 0.0 || raw.prof[i] != 0.0
+            if (sold) raw.salesDays30++
+        }
         val span30 = max(1, end - from30 + 1)
         raw.frequency = raw.salesDays30.toDouble() / span30
         raw.movement = when {
@@ -156,21 +161,24 @@ internal object PerformanceAnalyzer {
 
         // growth: last trendWindow days vs the trendWindow days before (needs a full 2x window of age)
         val tw = cfg.trendWindowDays.coerceAtLeast(7)
-        for (i in max(end - tw + 1, raw.start)..end) raw.recentQty += raw.qty[i]
+        if (qty != null) {
+            for (i in max(end - tw + 1, raw.start)..end) raw.recentQty = (raw.recentQty ?: 0.0) + qty[i]
+        }
         if (raw.ageDays >= 2 * tw) {
             var recentRev = 0.0
             var previousRev = 0.0
             for (i in end - tw + 1..end) recentRev += raw.rev[i]
             for (i in end - 2 * tw + 1..end - tw) {
-                raw.previousQty += raw.qty[i]
+                if (qty != null) raw.previousQty = (raw.previousQty ?: 0.0) + qty[i]
                 previousRev += raw.rev[i]
-                if (raw.qty[i] > 0.0) raw.previousSalesDays++
+                val sold = if (qty != null) qty[i] > 0.0 else raw.rev[i] > 0.0 || raw.prof[i] != 0.0
+                if (sold) raw.previousSalesDays++
             }
-            raw.qtyGrowth = growth(raw.recentQty, raw.previousQty)
+            if (qty != null) raw.qtyGrowth = growth(raw.recentQty ?: 0.0, raw.previousQty ?: 0.0)
             raw.revGrowth = growth(recentRev, previousRev)
         }
 
-        raw.xyz = xyzOf(raw.qty, ws, end, cfg)
+        raw.xyz = xyzOf(qty ?: raw.rev, ws, end, cfg)
     }
 
     private fun growth(recent: Double, previous: Double): Double? =
@@ -237,7 +245,7 @@ internal object PerformanceAnalyzer {
                 name = raw.name,
                 categoryName = raw.categoryName,
                 unit = raw.unit,
-                quantity = raw.quantity.r3(),
+                quantity = raw.quantity?.r3(),
                 revenue = raw.revenue.r2(),
                 grossProfit = raw.profit.r2(),
                 marginPercent = if (raw.revenue > 0.0) (raw.profit / raw.revenue * 100.0).r2() else null,
@@ -245,8 +253,8 @@ internal object PerformanceAnalyzer {
                 profitSharePercent = if (totalProfit > 0.0) (max(0.0, raw.profit) / totalProfit * 100.0).r2() else 0.0,
                 salesDays = raw.salesDays,
                 salesFrequency = raw.frequency.r3(),
-                recentQuantity = raw.recentQty.r3(),
-                previousQuantity = raw.previousQty.r3(),
+                recentQuantity = raw.recentQty?.r3(),
+                previousQuantity = raw.previousQty?.r3(),
                 quantityGrowthPercent = raw.qtyGrowth,
                 revenueGrowthPercent = raw.revGrowth,
                 abc = raw.abc,
@@ -257,12 +265,11 @@ internal object PerformanceAnalyzer {
         }
     }
 
-    /** Top sellers; only items that actually sold. Three rankings because revenue, quantity and profit differ. */
+    /** Top sellers by revenue and gross profit. */
     private fun best(items: List<PerformanceItem>, n: Int): RankedLists {
-        val sold = items.filter { it.quantity > 0.0 }
+        val sold = items.filter { (it.quantity ?: it.revenue) > 0.0 }
         return RankedLists(
             byRevenue = sold.sortedWith(compareByDescending<PerformanceItem> { it.revenue }.thenBy { it.name }).take(n),
-            byQuantity = sold.sortedWith(compareByDescending<PerformanceItem> { it.quantity }.thenBy { it.name }).take(n),
             byGrossProfit = sold.sortedWith(compareByDescending<PerformanceItem> { it.grossProfit }.thenBy { it.name }).take(n),
         )
     }
@@ -274,7 +281,6 @@ internal object PerformanceAnalyzer {
             .take(n)
         return RankedLists(
             byRevenue = ranked { it.revenue },
-            byQuantity = ranked { it.quantity },
             byGrossProfit = ranked { it.grossProfit },
         )
     }

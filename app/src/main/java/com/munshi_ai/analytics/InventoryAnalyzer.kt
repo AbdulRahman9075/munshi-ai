@@ -6,11 +6,10 @@ import kotlin.math.max
 /**
  * Reorder point + safety stock, per active product.
  *
- *   demand over lead time   D_L  = forecast total for the next L days            (L = lead time)
- *   statistical safety      SS   = z(serviceLevel) x forecast error over L days
+ *   statistical safety      SS   = z(serviceLevel) x forecast error over the review period
  *   safety stock            max(SS, shopkeeper's minimum stock)
- *   reorder point           ROP  = D_L + safety stock
- *   order-up-to level       ROP + max(D_R, minimum stock)                        (R = review period)
+ *   reorder point           ROP  = safety stock
+ *   order-up-to level       ROP + forecast demand over the review period
  *   recommended quantity    order-up-to level - current stock, rounded up to the unit
  *   stockout date           first day on which cumulative expected demand reaches the current stock
  *
@@ -22,10 +21,9 @@ internal object InventoryAnalyzer {
     private val FRACTIONAL_UNITS = setOf("kg", "litre", "liter", "l", "meter", "metre", "yard")
 
     fun analyze(h: History, products: List<ProductInfo>, cfg: AnalyticsConfig): InventoryIntelligence {
-        val lead = cfg.leadTimeDays.coerceAtLeast(1)
         val review = cfg.reviewPeriodDays.coerceAtLeast(1)
         val searchDays = cfg.stockoutHorizonDays.coerceAtLeast(1)
-        val horizon = max(searchDays, lead + review)
+        val horizon = max(searchDays, review)
         val z = Normal.inverseCdf(cfg.serviceLevel.coerceIn(0.5, 0.999))
         val last = h.lastComplete
 
@@ -43,13 +41,12 @@ internal object InventoryAnalyzer {
             }
             val f = ForecastEngine.forecast(y, horizon, cfg, allowIntermittent = true)
 
-            val demandLead = f.sum(0, lead - 1)
-            val demandReview = f.sum(lead, lead + review - 1)
-            val statisticalSafety = z * f.sdOfSum(0, lead - 1)
+            val demandReview = f.sum(0, review - 1)
+            val statisticalSafety = z * f.sdOfSum(0, review - 1)
             val safety = max(statisticalSafety, p.minStock)
-            val reorderPoint = demandLead + safety
+            val reorderPoint = safety
             val orderUpTo = reorderPoint + max(demandReview, p.minStock)
-            val avgDaily = f.sum(0, lead + review - 1) / (lead + review)
+            val avgDaily = demandReview / review
 
             val stockoutDay = stockoutDay(p.stock, f.mean, searchDays, avgDaily)
             val urgency = urgency(p, avgDaily, reorderPoint, demandReview, stockoutDay)
@@ -69,7 +66,6 @@ internal object InventoryAnalyzer {
                 averageDailyDemand = avgDaily.r3(),
                 demandMethod = f.method,
                 confidence = f.confidence,
-                leadTimeDays = lead,
                 safetyStock = safety.r3(),
                 reorderPoint = reorderPoint.r3(),
                 orderUpToLevel = orderUpTo.r3(),
@@ -93,7 +89,6 @@ internal object InventoryAnalyzer {
 
         return InventoryIntelligence(
             asOfDate = DateUtil.format(h.today),
-            leadTimeDays = lead,
             reviewPeriodDays = review,
             serviceLevel = cfg.serviceLevel,
             items = sorted,

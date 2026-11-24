@@ -8,11 +8,9 @@ package com.munshi_ai.analytics
 /** Tunable settings. The defaults suit a small kiryana shop. */
 data class AnalyticsConfig(
     // ---- inventory
-    /** Days between placing an order and receiving stock. */
-    val leadTimeDays: Int = 3,
     /** Days of demand one order should cover (how often the shopkeeper restocks). */
     val reviewPeriodDays: Int = 7,
-    /** Probability of NOT running out during the lead time (drives safety stock). */
+    /** Probability of NOT running out during the review period (drives safety stock). */
     val serviceLevel: Double = 0.95,
     /** How far ahead stockout dates are searched. */
     val stockoutHorizonDays: Int = 60,
@@ -24,7 +22,7 @@ data class AnalyticsConfig(
     val performanceWindowDays: Int = 90,
     /** Recent vs previous window used for growth/decline (needs 2x this many days of history). */
     val trendWindowDays: Int = 28,
-    /** Quantity growth at or below this percentage counts as declining demand. */
+    /** Revenue growth at or below this percentage counts as declining sales. */
     val decliningThresholdPercent: Double = -25.0,
     /** Products younger than this are not listed as worst performers. */
     val newProductGraceDays: Int = 14,
@@ -127,9 +125,9 @@ data class PeriodBucket(
     val label: String,
     val startDate: String,
     val endDate: String,
-    val quantity: Double,
     val revenue: Double,
     val grossProfit: Double,
+    val quantity: Double? = null,
 )
 
 /** Croston/SBA components for sparse products. */
@@ -142,16 +140,14 @@ data class IntermittentStats(
 
 // ---------------------------------------------------------------- 1. sales forecast
 
-/** Whole-shop forecast. Quantity adds up all units sold (mixed units), so use revenue/profit for money questions. */
+/** Whole-shop forecast, modeled on monetary sales and profit rather than mixed product units. */
 data class SalesForecast(
     val startDate: String,
     val endDate: String,
     val days: Int,
-    val quantity: RangeEstimate,
     val revenue: RangeEstimate,
     val grossProfit: RangeEstimate,
     val breakdown: List<PeriodBucket>,
-    val quantitySeries: List<ChartPoint>,
     val revenueSeries: List<ChartPoint>,
     val grossProfitSeries: List<ChartPoint>,
     val method: ForecastMethod,
@@ -160,25 +156,25 @@ data class SalesForecast(
     val notes: List<String>,
 )
 
-/** Forecast for one product or one category. A category's quantity adds up its products' units. */
+/** Monetary forecast for one product or category, modeled directly from its revenue and gross-profit history. */
 data class DemandForecast(
     val target: TargetType,
     val id: Long?,
     val name: String,
-    val unit: String?,
     val startDate: String,
     val endDate: String,
     val days: Int,
-    val quantity: RangeEstimate,
     val revenue: RangeEstimate,
     val grossProfit: RangeEstimate,
-    val averageDailyDemand: Double,
+    val breakdown: List<PeriodBucket>,
     val method: ForecastMethod,
-    val demandPattern: DemandPattern,
-    val intermittent: IntermittentStats?,
     val confidence: Confidence,
     val historyDays: Int,
-    val series: List<ChartPoint>,
+    val revenueSeries: List<ChartPoint>,
+    val grossProfitSeries: List<ChartPoint>,
+    val quantity: RangeEstimate? = null,
+    val quantityUnit: String? = null,
+    val quantitySeries: List<ChartPoint>? = null,
     val notes: List<String>,
 )
 
@@ -190,7 +186,7 @@ data class PerformanceItem(
     val name: String,
     val categoryName: String?,
     val unit: String?,
-    val quantity: Double,
+    val quantity: Double?,
     val revenue: Double,
     val grossProfit: Double,
     val marginPercent: Double?,
@@ -199,8 +195,8 @@ data class PerformanceItem(
     val salesDays: Int,
     /** Share of the last 30 days (or of the product's age if younger) on which it sold. */
     val salesFrequency: Double,
-    val recentQuantity: Double,
-    val previousQuantity: Double,
+    val recentQuantity: Double?,
+    val previousQuantity: Double?,
     val quantityGrowthPercent: Double?,
     val revenueGrowthPercent: Double?,
     val abc: AbcClass,
@@ -209,10 +205,9 @@ data class PerformanceItem(
     val currentStock: Double?,
 )
 
-/** Three separate rankings, as revenue, quantity and profit can disagree. */
+/** Revenue and gross-profit rankings. */
 data class RankedLists(
     val byRevenue: List<PerformanceItem>,
-    val byQuantity: List<PerformanceItem>,
     val byGrossProfit: List<PerformanceItem>,
 )
 
@@ -254,7 +249,6 @@ data class ReplenishmentItem(
     val averageDailyDemand: Double,
     val demandMethod: ForecastMethod,
     val confidence: Confidence,
-    val leadTimeDays: Int,
     /** Larger of the statistical safety stock and [minStock]. */
     val safetyStock: Double,
     val reorderPoint: Double,
@@ -278,7 +272,6 @@ data class CategoryReplenishment(
 
 data class InventoryIntelligence(
     val asOfDate: String,
-    val leadTimeDays: Int,
     val reviewPeriodDays: Int,
     val serviceLevel: Double,
     /** Every active product, most urgent first. */
@@ -298,9 +291,6 @@ data class DecliningAlert(
     val id: Long?,
     val name: String,
     val isCategory: Boolean,
-    val recentQuantity: Double,
-    val previousQuantity: Double,
-    val quantityGrowthPercent: Double,
     val revenueGrowthPercent: Double?,
 )
 

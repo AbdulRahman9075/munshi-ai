@@ -210,15 +210,7 @@ private fun BestProduct(report: PerformanceReport, symbol: String, nav: AppNavig
         return
     }
     BestProductRow(best, symbol, nav)
-    val topQuantity = report.bestProducts.byQuantity.firstOrNull()
     val topProfit = report.bestProducts.byGrossProfit.firstOrNull()
-    if (topQuantity != null && topQuantity.id != best.id) {
-        Text(
-            "Most units sold: " + topQuantity.name + " (" + formatQuantity(topQuantity.quantity) + " " + (topQuantity.unit ?: "") + ")",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
     if (topProfit != null && topProfit.id != best.id) {
         Text(
             "Most profit: " + topProfit.name + " (" + formatMoney(symbol, topProfit.grossProfit) + ")",
@@ -354,7 +346,7 @@ private fun AlertCards(advice: BusinessRecommendations, nav: AppNavigator, onOpe
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        GrowthText(alert.quantityGrowthPercent)
+                        GrowthText(alert.revenueGrowthPercent)
                     }
                 }
             }

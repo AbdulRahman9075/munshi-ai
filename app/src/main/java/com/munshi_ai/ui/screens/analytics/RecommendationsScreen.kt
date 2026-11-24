@@ -304,12 +304,6 @@ private fun DecliningCard(alert: DecliningAlert, onOpen: Long?, open: (Long) -> 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                GrowthText(alert.quantityGrowthPercent)
-            }
-            DetailLine("Recent sales", formatQuantity(alert.recentQuantity) + " units")
-            DetailLine("Previous sales", formatQuantity(alert.previousQuantity) + " units")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Revenue change", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 GrowthText(alert.revenueGrowthPercent)
             }
         }
